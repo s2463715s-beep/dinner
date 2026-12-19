@@ -25,7 +25,7 @@
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
-<div id="balances" style="margin-top:10px;"></div></div></div>
+<div id="weeklySetup"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
 let group="國二";
@@ -108,7 +108,23 @@ function renderWeekly(){
   h+=`<div style="padding:6px;border-bottom:1px solid #eee;"><b>週${days[i]} ${ds.slice(5)}</b>（${names.length}份）：${names.join("、")||"無"}</div>`;}
  document.getElementById("weekly").innerHTML=h;
 }
-function render(){renderWeekly();
+function renderWeeklySetup(){
+ const days=["一","二","三","四","五","六"];
+ data.weekly=data.weekly||{};
+ let h="<h3>🗓 每週固定訂餐設定</h3>";
+ h+=data.people.map(p=>`<div style="padding:4px 0;border-bottom:1px solid #eee;">${p.group} ${p.name} `+days.map((d,i)=>`<label><input type="checkbox" ${(data.weekly[p.name]||[]).includes(i+1)?"checked":""} onchange="toggleWeekly('${p.name}',${i+1},this.checked)">週${d}</label>`).join(" ")+"</div>").join("");
+ h+='<button onclick="applyWeekly()">套用本週固定訂餐</button>';
+ document.getElementById("weeklySetup").innerHTML=h;
+}
+function toggleWeekly(n,d,on){data.weekly=data.weekly||{};data.weekly[n]=data.weekly[n]||[];if(on&&!data.weekly[n].includes(d))data.weekly[n].push(d);if(!on)data.weekly[n]=data.weekly[n].filter(x=>x!==d);save();}
+function applyWeekly(){
+ const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=d.toISOString().slice(0,10);
+  data.orders[ds]=data.orders[ds]||{};
+  data.people.forEach(p=>{if((data.weekly[p.name]||[]).includes(i+1)&&!data.orders[ds][p.name]){data.orders[ds][p.name]={ordered:true,picked:false};data.balances[p.name]=(data.balances[p.name]||0)-data.price;data.history.push({date:ds,name:p.name,type:"固定訂餐扣款",amt:-data.price});}});}
+ save();render();alert("已套用本週固定訂餐");
+}
+function render(){renderWeekly();renderWeeklySetup();
  const t=today(); document.getElementById("dateTag").textContent="今日 "+t;
  const orders=data.orders[t]||{};
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
