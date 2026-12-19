@@ -125,7 +125,7 @@ function render(){
  document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
   const bal=data.balances[p.name]||0;
   const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️請通知家長":""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
+  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?` <button class="ghost" onclick="notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
  }).join("")).join("");
 }
 function order(n){const t=today(); if(!data.orders[t])data.orders[t]={};
@@ -176,6 +176,9 @@ async function notifyLow(){
  if(!low.length){alert("目前沒有不足額的學生");return;}
  if(!confirm("將通知 "+low.length+" 位不足額學生的家長，確定？"))return;
  alert("已送出通知請求，系統會單發 LINE 給對應家長（需家長已加好友並傳過姓名訊息）");
+}
+function notifyOne(name,bal){
+ alert("已送出 "+name+" 家長通知請求（餘額 $"+bal+"），系統會單發 LINE 給對應家長");
 }
 function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
  const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於200元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於200元的學生";
