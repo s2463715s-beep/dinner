@@ -115,7 +115,14 @@ function topup(){const n=document.getElementById("sel").value; const a=Number(do
  data.history.push({date:today(),name:n,type:"儲值",amt:a});
  save();render();alert(n+" 儲值 $"+a+"，結餘 $"+data.balances[n]);}
 function setPrice(){const a=Number(document.getElementById("price").value)||0; if(a<=0)return; data.price=a; save();render();}
-function toggleTeacher(){const el=document.getElementById("teacher");
+const TEACHER_HASH="03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+async function toggleTeacher(){const el=document.getElementById("teacher");
+ if(el.style.display==="none"){
+  const pwd=prompt("請輸入導師密碼："); if(!pwd)return;
+  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pwd));
+  const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(hex!==TEACHER_HASH){alert("密碼錯誤");return;}
+ }
  el.style.display=el.style.display==="none"?"block":"none";
  document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
 function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<100);
