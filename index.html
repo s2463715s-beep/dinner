@@ -213,5 +213,5 @@ function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
  const csv="\ufeff"+rows.map(r=>r.join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
  a.download="餐費紀錄_"+today()+".csv";a.click();}
-render();loadCloud();
+render();loadCloud();setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
