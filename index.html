@@ -21,7 +21,7 @@
 <input type="number" id="price" placeholder="每餐價格" style="width:110px"><button onclick="setPrice()">設定餐價</button>
 <button class="ghost" onclick="copyLow()">📋 複製低餘額通知</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
-<button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button></div>
+<button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
@@ -51,9 +51,50 @@ async function pushCloud(){
   document.getElementById("syncTag").textContent=r.ok?"☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW"):"☁️ 同步失敗";
  }catch(e){document.getElementById("syncTag").textContent="☁️ 同步失敗";}
 }
-function setupSync(){
+async function setupSync(){
  const t=prompt("貼上雲端同步鑰匙（class-sync 那把，勾選 dinner repo 後使用）：");
- if(t){localStorage.setItem("dinnerSyncToken",t.trim());pushCloud();alert("已設定，之後自動雲端同步");}
+ if(!t)return;
+ localStorage.setItem("dinnerSyncToken",t.trim());
+ const pwd=prompt("設定同步密碼（其他裝置輸入這組密碼就能自動同步）：");
+ if(pwd){
+  const enc=await encryptToken(t.trim(),pwd);
+  const token=t.trim();
+  const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+  let sha=null;
+  const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/sync-config.json",{headers:h});
+  if(g.ok)sha=(await g.json()).sha;
+  const body={message:"同步設定",content:btoa(JSON.stringify(enc))};
+  if(sha)body.sha=sha;
+  await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/sync-config.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
+ }
+ pushCloud();alert("已設定，之後自動雲端同步");
+}
+async function encryptToken(token,pwd){
+ const salt=crypto.getRandomValues(new Uint8Array(16));
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await deriveKey(pwd,salt);
+ const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(token));
+ const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+ return {salt:b64(salt),iv:b64(iv),data:b64(ct)};
+}
+async function deriveKey(pwd,salt){
+ const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pwd),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function unlockSync(){
+ if(localStorage.getItem("dinnerSyncToken"))return;
+ const pwd=prompt("輸入同步密碼，開啟自動同步：");
+ if(!pwd)return;
+ try{
+  const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/sync-config.json?t="+Date.now());
+  const enc=await r.json();
+  const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const key=await deriveKey(pwd,unb64(enc.salt));
+  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(enc.iv)},key,unb64(enc.data));
+  localStorage.setItem("dinnerSyncToken",new TextDecoder().decode(pt));
+  alert("同步已開啟，之後這台裝置自動同步");
+  pushCloud();
+ }catch(e){alert("密碼錯誤或尚未設定同步");}
 }
 function people(g){return data.people.filter(p=>p.group===g);}
 function render(){
