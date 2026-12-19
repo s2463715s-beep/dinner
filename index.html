@@ -1,98 +1,130 @@
 <!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>文鼎晚餐訂餐系統</title>
-<style>body{font-family:"Microsoft JhengHei",sans-serif;background:#f6f7fb;margin:0;padding:16px;color:#1e293b;max-width:760px;margin:0 auto}.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}h1{font-size:20px}button{padding:8px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer;font-size:14px}button:disabled{background:#cbd5e1}button.ghost{background:#e2e8f0;color:#334155}button.done{background:#16a34a}input,select,textarea{padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef2f7}.warn{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}.small{font-size:12px;color:#64748b}.big{font-size:17px}</style></head>
+<style>body{font-family:"Microsoft JhengHei",sans-serif;background:#f6f7fb;margin:0;padding:16px;color:#1e293b;max-width:760px;margin:0 auto}.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}h1{font-size:20px}button{padding:8px 12px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer;font-size:14px}button:disabled{background:#cbd5e1}button.ghost{background:#e2e8f0;color:#334155}button.done{background:#16a34a}button.warnb{background:#f59e0b}input,select,textarea{padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef2f7}.warn{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}.small{font-size:12px;color:#64748b}.tabs{display:flex;gap:6px;margin:10px 0}.tabs button{flex:1}.tabs button.on{background:#1d4ed8}</style></head>
 <body>
 <h1>🍱 文鼎晚餐訂餐系統</h1>
-<div class="card"><b id="dateTag"></b><div id="summary" style="margin:6px 0;" class="big"></div>
-<input id="q" placeholder="🔍 搜尋學生姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
+<div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
+<div id="summary" style="margin:6px 0;font-size:17px;"></div>
+<div class="tabs" id="groupTabs"></div>
+<input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
 <div id="list"></div></div>
 
 <div class="card"><b>導師：餐費管理</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
 <div id="teacher" style="display:none;">
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;">
-<textarea id="bulk" rows="3" placeholder="新增學生：可一次貼多位，一行一個名字" style="flex:1;min-width:220px;"></textarea>
-<button onclick="addStudents()">新增學生</button></div>
+<select id="addGroup"><option>國一</option><option>國二</option><option>國三</option><option>老師</option></select>
+<textarea id="bulk" rows="3" placeholder="新增名單：可一次貼多位，一行一個名字" style="flex:1;min-width:200px;"></textarea>
+<button onclick="addStudents()">新增</button></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
 <select id="sel"></select><input type="number" id="amt" placeholder="儲值金額" style="width:110px"><button onclick="topup()">儲值</button></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
 <input type="number" id="price" placeholder="每餐價格" style="width:110px"><button onclick="setPrice()">設定餐價</button>
-<button class="ghost" onclick="copyLow()">📋 複製低餘額通知文字</button>
-<button class="ghost" onclick="downloadCsv()">⬇ 下載餐費紀錄 CSV</button></div>
-<div class="small">⚠️ 目前紀錄存在這台裝置的瀏覽器裡，換裝置看不到；請定期下載 CSV 備份。低於 100 元會在這裡紅字提醒，家長自動通知需之後接 LINE 官方帳號／簡訊，先用「複製通知文字」貼給家長。</div>
+<button class="ghost" onclick="copyLow()">📋 複製低餘額通知</button>
+<button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
+<button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button></div>
 <div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
-let data;
-try{data=JSON.parse(localStorage.getItem("dinnerData"))||null;}catch(e){data=null;}
-if(!data||!Array.isArray(data.students))data={price:80,students:[],balances:{},orders:{},history:[]};
-function save(){localStorage.setItem("dinnerData",JSON.stringify(data));}
-function today(){return new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Taipei"});}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function toggleTeacher(){const t=document.getElementById("teacher");const show=t.style.display==="none";t.style.display=show?"block":"none";document.getElementById("tBtn").textContent=show?"隱藏":"顯示";}
-function render(){
- const t=today();document.getElementById("dateTag").textContent="今日 "+t;
- const orders=data.orders[t]||{};
- const ordered=data.students.filter(n=>orders[n]&&orders[n].ordered);
- const picked=ordered.filter(n=>orders[n].picked);
- const low=data.students.filter(n=>(data.balances[n]||0)<100);
- document.getElementById("summary").innerHTML=`今日訂餐 <b>${ordered.length}</b> 份｜已領餐 <b>${picked.length}</b> 人｜未領 <b>${ordered.length-picked.length}</b> 人｜每餐 $${data.price}`+(low.length?`｜<span class="warn">低於100元 ${low.length} 人</span>`:"");
- const q=(document.getElementById("q").value||"").trim();
- const shown=data.students.map((n,i)=>[n,i]).filter(([n])=>!q||n.includes(q));
- document.getElementById("list").innerHTML=data.students.length?(shown.length?shown.map(([n,i])=>{
-  const o=orders[n]||{};
-  return `<div class="row"><span>${esc(n)}${o.ordered?(o.picked?' <span class="ok">✅已領餐</span>':' <span class="small">已訂餐</span>'):""}</span>
-  <span style="display:flex;gap:6px;"><button class="${o.ordered?"done":""}" onclick="order(${i})">${o.ordered?"✅已訂":"訂餐"}</button>
-  <button class="${o.picked?"done":""}" onclick="pick(${i})" ${o.ordered?"":"disabled"}>${o.picked?"✅已領":"領餐勾選"}</button></span></div>`;
- }).join(""):"找不到這個名字。"):"尚無學生，請在下方導師區新增（可一次貼全班名單）。";
- document.getElementById("sel").innerHTML=data.students.map(n=>`<option>${esc(n)}</option>`).join("");
- document.getElementById("balances").innerHTML=data.students.map(n=>{
-  const bal=data.balances[n]||0;
-  const mine=data.history.filter(h=>h.name===n);
-  const inSum=mine.filter(h=>h.type==="儲值").reduce((s,h)=>s+h.amt,0);
-  const outSum=mine.filter(h=>h.type==="晚餐扣款").reduce((s,h)=>s-h.amt,0);
-  const hist=mine.slice(-5).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:6px 0;border-bottom:1px solid #eee;">${esc(n)}：已儲值 $${inSum}｜已花 $${outSum}｜結餘 <b class="${bal<100?"warn":"ok"}">$${bal}</b>${bal<100?" ⚠️低於100元，請通知家長儲值":""}<br><span class="small">${esc(hist)||"無紀錄"}</span></div>`;
- }).join("");
+const GROUPS=["國一","國二","國三","老師"];
+let group="國二";
+let data=JSON.parse(localStorage.getItem("dinnerData2")||'{"price":80,"people":[],"balances":{},"orders":{},"history":[]}');
+function saveLocal(){localStorage.setItem("dinnerData2",JSON.stringify(data));}
+function today(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"}));return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+async function loadCloud(){
+ try{
+  const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
+  if(r.ok){const d=await r.json(); if(d&&d.people){data=d;saveLocal();render();
+   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}}
+ }catch(e){}
 }
-function order(i){const n=data.students[i];const t=today();if(!data.orders[t])data.orders[t]={};
- const o=data.orders[t][n];
- if(o&&o.ordered){
-  if(o.picked){alert(n+" 已領餐，不能取消訂餐。");return;}
-  if(!confirm("取消 "+n+" 今日訂餐並退回 $"+data.price+"？"))return;
-  delete data.orders[t][n];data.balances[n]=(data.balances[n]||0)+data.price;
-  data.history.push({date:t,name:n,type:"取消訂餐退費",amt:data.price});
- }else{
-  data.orders[t][n]={ordered:true,picked:false};
-  data.balances[n]=(data.balances[n]||0)-data.price;
-  data.history.push({date:t,name:n,type:"晚餐扣款",amt:-data.price});
-  if(data.balances[n]<100)alert(n+" 餐費餘額 $"+data.balances[n]+"，低於100元，請通知家長儲值！");
- }
+let saveTimer=null;
+function save(){saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
+async function pushCloud(){
+ const token=localStorage.getItem("dinnerSyncToken"); if(!token)return;
+ try{
+  const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+  let sha=null;
+  const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{headers:h});
+  if(g.ok)sha=(await g.json()).sha;
+  const body={message:"晚餐資料同步",content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))};
+  if(sha)body.sha=sha;
+  const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
+  document.getElementById("syncTag").textContent=r.ok?"☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW"):"☁️ 同步失敗";
+ }catch(e){document.getElementById("syncTag").textContent="☁️ 同步失敗";}
+}
+function setupSync(){
+ const t=prompt("貼上雲端同步鑰匙（class-sync 那把，勾選 dinner repo 後使用）：");
+ if(t){localStorage.setItem("dinnerSyncToken",t.trim());pushCloud();alert("已設定，之後自動雲端同步");}
+}
+function people(g){return data.people.filter(p=>p.group===g);}
+function render(){
+ const t=today(); document.getElementById("dateTag").textContent="今日 "+t;
+ const orders=data.orders[t]||{};
+ const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
+ const picked=all.filter(p=>orders[p.name].picked);
+ document.getElementById("summary").innerHTML=`今日訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜每餐 $${data.price}`;
+ document.getElementById("groupTabs").innerHTML=GROUPS.map(g=>{
+  const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
+  return `<button class="${g===group?"on":"ghost"}" onclick="group='${g}';render()">${g}（${n}）</button>`;}).join("");
+ const q=document.getElementById("q").value.trim();
+ const list=people(group).filter(p=>!q||p.name.includes(q));
+ document.getElementById("list").innerHTML=list.length?list.map(p=>{
+  const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
+  let btns="";
+  if(!o.ordered)btns=`<button onclick="order('${p.name}')">訂餐</button>`;
+  else if(o.picked)btns=`<button class="done" disabled>✅已領</button>`;
+  else btns=`<button onclick="pick('${p.name}')">領餐勾選</button><button class="warnb" onclick="transfer('${p.name}')">請假轉讓</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消退費</button>`;
+  return `<div class="row"><span>${p.name} <span class="${bal<100?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<100?" ⚠️不足100":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
+ }).join(""):"尚無名單，請在導師區新增。";
+ document.getElementById("sel").innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
+ document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
+  const bal=data.balances[p.name]||0;
+  const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
+  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<100?"warn":"ok"}">$${bal}</b>${bal<100?" ⚠️請通知家長":""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
+ }).join("")).join("");
+}
+function order(n){const t=today(); if(!data.orders[t])data.orders[t]={};
+ data.orders[t][n]={ordered:true,picked:false};
+ data.balances[n]=(data.balances[n]||0)-data.price;
+ data.history.push({date:t,name:n,type:"晚餐扣款",amt:-data.price});
+ if(data.balances[n]<100)alert(n+" 餘額 $"+data.balances[n]+"，低於100元，請通知家長儲值！");
  save();render();}
-function pick(i){const n=data.students[i];const o=(data.orders[today()]||{})[n];if(!o)return;o.picked=!o.picked;save();render();}
-function addStudents(){
- const names=document.getElementById("bulk").value.split(/[\n,，、]+/).map(s=>s.trim()).filter(Boolean);
- let added=0;names.forEach(n=>{if(!data.students.includes(n)){data.students.push(n);added++;}});
- document.getElementById("bulk").value="";save();render();
- alert(added?"已新增 "+added+" 位學生（共 "+data.students.length+" 位）":"沒有新增（名字重複或空白）");}
-function topup(){const n=document.getElementById("sel").value;const a=Number(document.getElementById("amt").value)||0;
+function pick(n){const o=(data.orders[today()]||{})[n]; if(!o)return; o.picked=true; save();render();}
+function cancelOrder(n){const t=today();
+ if(!confirm(n+" 請假取消訂餐，退費 $"+data.price+"？"))return;
+ delete data.orders[t][n];
+ data.balances[n]=(data.balances[n]||0)+data.price;
+ data.history.push({date:t,name:n,type:"請假取消退費",amt:data.price});
+ save();render();}
+function transfer(n){const t=today();
+ const to=prompt("把 "+n+" 的餐轉給誰？輸入對方姓名（對方不用再扣款）：");
+ if(!to)return;
+ if(!data.people.some(p=>p.name===to)){alert("名單裡沒有 "+to+"，請先新增");return;}
+ delete data.orders[t][n];
+ data.balances[n]=(data.balances[n]||0)+data.price;
+ data.history.push({date:t,name:n,type:"請假轉讓給"+to+"退費",amt:data.price});
+ data.orders[t][to]={ordered:true,picked:false,from:n};
+ data.history.push({date:t,name:to,type:"接"+n+"轉讓餐（免費）",amt:0});
+ save();render();alert("已轉讓給 "+to+"，"+n+" 已退費");}
+function addStudents(){const g=document.getElementById("addGroup").value;
+ document.getElementById("bulk").value.split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{
+  if(!data.people.some(p=>p.name===n))data.people.push({name:n,group:g});});
+ document.getElementById("bulk").value=""; save();render();}
+function topup(){const n=document.getElementById("sel").value; const a=Number(document.getElementById("amt").value)||0;
  if(!n||a<=0){alert("請選學生並輸入儲值金額");return;}
- data.balances[n]=(data.balances[n]||0)+a;data.history.push({date:today(),name:n,type:"儲值",amt:a});
- document.getElementById("amt").value="";save();render();
- alert(n+" 儲值 $"+a+"，結餘 $"+data.balances[n]);}
-function setPrice(){const a=Number(document.getElementById("price").value)||0;if(a<=0){alert("請輸入餐價");return;}
- if(!confirm("每餐價格改為 $"+a+"？（只影響之後的訂餐）"))return;data.price=a;save();render();}
-function copyLow(){
- const low=data.students.filter(n=>(data.balances[n]||0)<100);
- if(!low.length){alert("目前沒有低於100元的學生");return;}
- const text=low.map(n=>n+" 家長您好，晚餐餐費結餘 $"+(data.balances[n]||0)+"，低於100元，請協助儲值，謝謝。").join("\n");
- if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>alert("已複製 "+low.length+" 位低餘額通知，可貼到 LINE 給家長"));}
- else{prompt("複製以下文字：",text);}}
-function downloadCsv(){
- const rows=[["日期","姓名","類型","金額"]];
+ data.balances[n]=(data.balances[n]||0)+a;
+ data.history.push({date:today(),name:n,type:"儲值",amt:a});
+ save();render();alert(n+" 儲值 $"+a+"，結餘 $"+data.balances[n]);}
+function setPrice(){const a=Number(document.getElementById("price").value)||0; if(a<=0)return; data.price=a; save();render();}
+function toggleTeacher(){const el=document.getElementById("teacher");
+ el.style.display=el.style.display==="none"?"block":"none";
+ document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
+function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<100);
+ const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於100元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於100元的學生";
+ navigator.clipboard.writeText(text).then(()=>alert("已複製通知文字，可貼到 LINE 給家長"));}
+function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
  data.history.forEach(h=>rows.push([h.date,h.name,h.type,h.amt]));
- rows.push([]);rows.push(["姓名","結餘"]);
- data.students.forEach(n=>rows.push([n,data.balances[n]||0]));
- const csv="\ufeff"+rows.map(r=>r.map(c=>'"'+String(c==null?"":c).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const csv="\ufeff"+rows.map(r=>r.join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
- a.download="晚餐餐費紀錄_"+today()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
-render();
+ a.download="餐費紀錄_"+today()+".csv";a.click();}
+render();loadCloud();setInterval(loadCloud,5000);
 </script></body></html>
