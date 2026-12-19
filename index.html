@@ -138,7 +138,7 @@ function render(){renderWeekly();renderWeeklySetup();
  document.getElementById("list").innerHTML=list.length?list.map(p=>{
   const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
   let btns="";
-  if(!o.ordered)btns=`<button onclick="order('${p.name}')">訂餐</button>`;
+  if(!o.ordered)btns=[60,80,100].map(pr=>`<button onclick="order('${p.name}',${pr})">訂$${pr}</button>`).join('')+`<button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;
   else if(o.picked)btns=`<button class="done" disabled>✅已領</button>`;
   else btns=`<button onclick="pick('${p.name}')">領餐勾選</button><button class="warnb" onclick="transfer('${p.name}')">請假轉讓</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消退費</button>`;
   return `<div class="row"><span>${p.name} <span class="${bal<200?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<200?" ⚠️不足200":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
@@ -152,12 +152,13 @@ function render(){renderWeekly();renderWeeklySetup();
   return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?` <button class="ghost" onclick="notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
  }).join("")).join("");
 }
-function order(n){const t=today(); if(!data.orders[t])data.orders[t]={};
- data.orders[t][n]={ordered:true,picked:false};
+function order(n,pr){const t=today(); if(!data.orders[t])data.orders[t]={};
+ data.orders[t][n]={ordered:true,picked:false,price:pr||data.price};
  save();render();}
+function orderManual(n){const pr=Number(prompt(n+' 餐價：'));if(pr>0)order(n,pr);}
 function pick(n){const t=today();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
- data.balances[n]=(data.balances[n]||0)-data.price;
- data.history.push({date:t,name:n,type:"領餐扣款",amt:-data.price});
+ const pr=o.price||data.price; data.balances[n]=(data.balances[n]||0)-pr;
+ data.history.push({date:t,name:n,type:"領餐扣款",amt:-pr});
  if(data.balances[n]<200)alert(n+" 餘額 $"+data.balances[n]+"，低於200元，請通知家長儲值！");
  save();render();}
 function cancelOrder(n){const t=today();
