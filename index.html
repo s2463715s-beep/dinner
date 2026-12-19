@@ -114,7 +114,7 @@ function render(){
   if(!o.ordered)btns=`<button onclick="order('${p.name}')">訂餐</button>`;
   else if(o.picked)btns=`<button class="done" disabled>✅已領</button>`;
   else btns=`<button onclick="pick('${p.name}')">領餐勾選</button><button class="warnb" onclick="transfer('${p.name}')">請假轉讓</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消退費</button>`;
-  return `<div class="row"><span>${p.name} <span class="${bal<100?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<100?" ⚠️不足100":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
+  return `<div class="row"><span>${p.name} <span class="${bal<200?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<200?" ⚠️不足200":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
  }).join(""):"尚無名單，請在導師區新增。";
  const selEl=document.getElementById("sel"); const selVal=selEl.value;
  selEl.innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
@@ -122,14 +122,14 @@ function render(){
  document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
   const bal=data.balances[p.name]||0;
   const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<100?"warn":"ok"}">$${bal}</b>${bal<100?" ⚠️請通知家長":""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
+  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️請通知家長":""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
  }).join("")).join("");
 }
 function order(n){const t=today(); if(!data.orders[t])data.orders[t]={};
  data.orders[t][n]={ordered:true,picked:false};
  data.balances[n]=(data.balances[n]||0)-data.price;
  data.history.push({date:t,name:n,type:"晚餐扣款",amt:-data.price});
- if(data.balances[n]<100)alert(n+" 餘額 $"+data.balances[n]+"，低於100元，請通知家長儲值！");
+ if(data.balances[n]<200)alert(n+" 餘額 $"+data.balances[n]+"，低於200元，請通知家長儲值！");
  save();render();}
 function pick(n){const o=(data.orders[today()]||{})[n]; if(!o)return; o.picked=true; save();render();}
 function cancelOrder(n){const t=today();
@@ -168,8 +168,8 @@ async function toggleTeacher(){const el=document.getElementById("teacher");
  }
  el.style.display=el.style.display==="none"?"block":"none";
  document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
-function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<100);
- const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於100元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於100元的學生";
+function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
+ const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於200元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於200元的學生";
  navigator.clipboard.writeText(text).then(()=>alert("已複製通知文字，可貼到 LINE 給家長"));}
 function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
  data.history.forEach(h=>rows.push([h.date,h.name,h.type,h.amt]));
