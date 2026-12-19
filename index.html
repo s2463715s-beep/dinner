@@ -4,7 +4,7 @@
 <body>
 <h1>🍱 文鼎晚餐訂餐系統</h1>
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
-<div id="summary" style="margin:6px 0;font-size:17px;"></div>
+<div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
 <div class="tabs" id="groupTabs"></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
 <div id="list"></div></div>
@@ -100,7 +100,15 @@ async function unlockSync(){
  }catch(e){alert("密碼錯誤或尚未設定同步");}
 }
 function people(g){return data.people.filter(p=>p.group===g);}
-function render(){
+function renderWeekly(){
+ const days=["一","二","三","四","五","六"];const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ let h="<h3>📅 本週訂餐總名冊</h3>";
+ for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=d.toISOString().slice(0,10);
+  const names=Object.keys(data.orders[ds]||{}).filter(n=>data.orders[ds][n].ordered);
+  h+=`<div style="padding:6px;border-bottom:1px solid #eee;"><b>週${days[i]} ${ds.slice(5)}</b>（${names.length}份）：${names.join("、")||"無"}</div>`;}
+ document.getElementById("weekly").innerHTML=h;
+}
+function render(){renderWeekly();
  const t=today(); document.getElementById("dateTag").textContent="今日 "+t;
  const orders=data.orders[t]||{};
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
