@@ -175,10 +175,11 @@ async function notifyLow(){
  const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
  if(!low.length){alert("目前沒有不足額的學生");return;}
  if(!confirm("將通知 "+low.length+" 位不足額學生的家長，確定？"))return;
- alert("已送出通知請求，系統會單發 LINE 給對應家長（需家長已加好友並傳過姓名訊息）");
+ for(const p of low){await notifyOne(p.name,data.balances[p.name]||0);}
 }
-function notifyOne(name,bal){
- alert("已送出 "+name+" 家長通知請求（餘額 $"+bal+"），系統會單發 LINE 給對應家長");
+async function notifyOne(name,bal){
+ try{await fetch("https://script.google.com/macros/s/AKfycbwVM9dcXkZVNYt_IOxn6QcU9cYpal42okKlKY9zHM17u-YwlMMHprBPC8YbL5gPIpNe/exec",{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"notify",name:name,bal:bal})});
+ alert("✅ 已通知 "+name+" 家長");}catch(e){alert("通知失敗");}
 }
 function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
  const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於200元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於200元的學生";
