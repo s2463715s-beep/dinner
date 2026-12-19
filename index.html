@@ -18,7 +18,9 @@
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
 <select id="sel"></select><input type="number" id="amt" placeholder="儲值金額" style="width:110px"><button onclick="topup()">儲值</button></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-<input type="number" id="price" placeholder="每餐價格" style="width:110px"><button onclick="setPrice()">設定餐價</button>
+<select id="priceSel" onchange="document.getElementById('price').value=this.value">
+<option value="">選擇餐價</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option></select>
+<input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice()">設定今日餐價</button>
 <button class="ghost" onclick="copyLow()">📋 複製低餘額通知</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
