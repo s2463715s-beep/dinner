@@ -138,7 +138,7 @@ function render(){renderWeekly();renderWeeklySetup();
  document.getElementById("list").innerHTML=list.length?list.map(p=>{
   const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
   let btns="";
-  if(!o.ordered)btns=[60,80,100].map(pr=>`<button onclick="order('${p.name}',${pr})">訂$${pr}</button>`).join('')+`<button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;
+  if(!o.ordered){let opts='';for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===data.price?'selected':''}>$${pr}</option>`;btns=`<select id="pr_${p.name}">${opts}</select><button onclick="order('${p.name}',Number(document.getElementById('pr_${p.name}').value))">訂餐</button><button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;}
   else if(o.picked)btns=`<button class="done" disabled>✅已領</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`;
   else btns=`<button onclick="pick('${p.name}')">領餐勾選</button><button class="warnb" onclick="transfer('${p.name}')">請假轉讓</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消退費</button>`;
   return `<div class="row"><span>${p.name} <span class="${bal<200?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<200?" ⚠️不足200":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
