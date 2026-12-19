@@ -121,7 +121,7 @@ function applyWeekly(){
  const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
  for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=d.toISOString().slice(0,10);
   data.orders[ds]=data.orders[ds]||{};
-  data.people.forEach(p=>{if((data.weekly[p.name]||[]).includes(i+1)&&!data.orders[ds][p.name]){data.orders[ds][p.name]={ordered:true,picked:false};data.balances[p.name]=(data.balances[p.name]||0)-data.price;data.history.push({date:ds,name:p.name,type:"固定訂餐扣款",amt:-data.price});}});}
+  data.people.forEach(p=>{if((data.weekly[p.name]||[]).includes(i+1)&&!data.orders[ds][p.name]){data.orders[ds][p.name]={ordered:true,picked:false};}});}
  save();render();alert("已套用本週固定訂餐");
 }
 function render(){renderWeekly();renderWeeklySetup();
@@ -154,11 +154,12 @@ function render(){renderWeekly();renderWeeklySetup();
 }
 function order(n){const t=today(); if(!data.orders[t])data.orders[t]={};
  data.orders[t][n]={ordered:true,picked:false};
+ save();render();}
+function pick(n){const t=today();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
  data.balances[n]=(data.balances[n]||0)-data.price;
- data.history.push({date:t,name:n,type:"晚餐扣款",amt:-data.price});
+ data.history.push({date:t,name:n,type:"領餐扣款",amt:-data.price});
  if(data.balances[n]<200)alert(n+" 餘額 $"+data.balances[n]+"，低於200元，請通知家長儲值！");
  save();render();}
-function pick(n){const o=(data.orders[today()]||{})[n]; if(!o)return; o.picked=true; save();render();}
 function cancelOrder(n){const t=today();
  if(!confirm(n+" 請假取消訂餐，退費 $"+data.price+"？"))return;
  delete data.orders[t][n];
