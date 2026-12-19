@@ -1,1 +1,1 @@
-{"price":80,"people":[{"name":"柯小陽","group":"國二"}],"balances":{},"orders":{},"history":[]}
+{"price":80,"people":[{"name":"柯小陽","group":"國二"}],"balances":{"柯小陽":200},"orders":{},"history":[{"date":"2026-12-19","name":"柯小陽","type":"儲值","amt":200}]}
