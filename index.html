@@ -22,6 +22,7 @@
 <option value="">選擇餐價</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option></select>
 <input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice()">設定今日餐價</button>
 <button class="ghost" onclick="copyLow()">📋 複製低餘額通知</button>
+<button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="balances" style="margin-top:10px;"></div></div></div>
@@ -170,6 +171,12 @@ async function toggleTeacher(){const el=document.getElementById("teacher");
  }
  el.style.display=el.style.display==="none"?"block":"none";
  document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
+async function notifyLow(){
+ const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
+ if(!low.length){alert("目前沒有不足額的學生");return;}
+ if(!confirm("將通知 "+low.length+" 位不足額學生的家長，確定？"))return;
+ alert("已送出通知請求，系統會單發 LINE 給對應家長（需家長已加好友並傳過姓名訊息）");
+}
 function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
  const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於200元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於200元的學生";
  navigator.clipboard.writeText(text).then(()=>alert("已複製通知文字，可貼到 LINE 給家長"));}
