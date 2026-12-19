@@ -32,7 +32,7 @@ function today(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"A
 async function loadCloud(){
  try{
   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
-  if(r.ok){const d=await r.json(); if(d&&d.people&&Date.now()-localEditedAt>15000){data=d;saveLocal();render();
+  if(r.ok){const d=await r.json(); if(d&&d.people&&Date.now()-localEditedAt>120000){data=d;saveLocal();render();
    document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}}
  }catch(e){}
 }
@@ -174,5 +174,5 @@ function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
  const csv="\ufeff"+rows.map(r=>r.join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
  a.download="餐費紀錄_"+today()+".csv";a.click();}
-render();loadCloud();setInterval(loadCloud,5000);
+render();loadCloud();setInterval(loadCloud,30000);
 </script></body></html>
