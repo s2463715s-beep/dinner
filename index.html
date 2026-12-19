@@ -116,7 +116,9 @@ function render(){
   else btns=`<button onclick="pick('${p.name}')">領餐勾選</button><button class="warnb" onclick="transfer('${p.name}')">請假轉讓</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消退費</button>`;
   return `<div class="row"><span>${p.name} <span class="${bal<100?"warn":"small"}" style="font-size:12px;">餘額 $${bal}${bal<100?" ⚠️不足100":""}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
  }).join(""):"尚無名單，請在導師區新增。";
- document.getElementById("sel").innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
+ const selEl=document.getElementById("sel"); const selVal=selEl.value;
+ selEl.innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
+ if(selVal)selEl.value=selVal;
  document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
   const bal=data.balances[p.name]||0;
   const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
@@ -174,5 +176,5 @@ function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
  const csv="\ufeff"+rows.map(r=>r.join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
  a.download="餐費紀錄_"+today()+".csv";a.click();}
-render();loadCloud();setInterval(loadCloud,30000);
+render();loadCloud();
 </script></body></html>
