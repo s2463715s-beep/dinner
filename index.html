@@ -32,12 +32,12 @@ function today(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"A
 async function loadCloud(){
  try{
   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
-  if(r.ok){const d=await r.json(); if(d&&d.people){data=d;saveLocal();render();
+  if(r.ok){const d=await r.json(); if(d&&d.people&&Date.now()-localEditedAt>15000){data=d;saveLocal();render();
    document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}}
  }catch(e){}
 }
-let saveTimer=null;
-function save(){saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
+let saveTimer=null; let localEditedAt=0;
+function save(){localEditedAt=Date.now();saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
 async function pushCloud(){
  const token=localStorage.getItem("dinnerSyncToken"); if(!token)return;
  try{
