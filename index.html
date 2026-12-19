@@ -105,7 +105,7 @@ function renderWeekly(){
  let h="<h3>📅 本週訂餐總名冊</h3>";
  for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=d.toISOString().slice(0,10);
   const names=Object.keys(data.orders[ds]||{}).filter(n=>data.orders[ds][n].ordered);
-  h+=`<div style="padding:6px;border-bottom:1px solid #eee;"><b>週${days[i]} ${ds.slice(5)}</b>（${names.length}份）：${names.join("、")||"無"}</div>`;}
+  h+=`<div style="padding:6px;border-bottom:1px solid #eee;"><b>週${days[i]} ${d.getMonth()+1}/${d.getDate()}</b>（${names.length}份）：${names.join("、")||"無"}</div>`;}
  document.getElementById("weekly").innerHTML=h;
 }
 function renderWeeklySetup(){
