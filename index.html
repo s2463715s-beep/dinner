@@ -39,13 +39,22 @@ function curDate(){return selectedDate||today();}
 function dayPrice(t){return (data.dayPrices&&data.dayPrices[t])||data.price;}
 async function loadCloud(){
  try{
-  const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
-  if(r.ok){const d=await r.json(); if(d&&d.people&&Date.now()-localEditedAt>120000){data=d;saveLocal();render();
-   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}}
+  const token=localStorage.getItem("dinnerSyncToken");
+  let d=null;
+  if(token){
+   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json?t="+Date.now(),{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github.raw+json"}});
+   if(r.ok)d=await r.json();
+  }
+  if(!d){
+   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
+   if(r.ok)d=await r.json();
+  }
+  if(d&&d.people&&(d.updatedAt||0)>=(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;saveLocal();render();
+   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}
  }catch(e){}
 }
 let saveTimer=null; let localEditedAt=0;
-function save(){localEditedAt=Date.now();saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
+function save(){localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
 async function pushCloud(){
  const token=localStorage.getItem("dinnerSyncToken"); if(!token)return;
  try{
