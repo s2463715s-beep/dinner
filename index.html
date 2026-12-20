@@ -5,8 +5,8 @@
 <h1>🍱 文鼎晚餐訂餐系統</h1>
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
-<div id="pickup"></div><div class="tabs" id="groupTabs"></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
+<div id="pickup"></div><div class="tabs" id="groupTabs"></div>
 <div id="list"></div></div>
 
 <div class="card"><b>導師：餐費管理</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
@@ -124,7 +124,7 @@ function renderWeekly(){
   h+=`<div onclick="selectedDate='${ds}';render()" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;${sel?"background:#dbeafe;border-radius:8px;font-weight:700;":""}"><span><b>${d.getMonth()+1}/${d.getDate()}(週${days[i]})</b>（${names.length}份）${ds===today()?"（今天）":""}</span><input placeholder="訂購店家" value="${shop}" onclick="event.stopPropagation()" onchange="setShop('${ds}',this.value)" style="width:130px;"></div>`;}
  document.getElementById("weekly").innerHTML=h;
 }
-let weeklyOpenGroups={}; let balOpenGroups={}; let balOpenPeople={};
+let weeklyOpenGroups={}; let balOpenGroups={}; let pickupGroup="全部"; let showPicked=false; let balOpenPeople={};
 function renderWeeklySetup(){
  const days=["一","二","三","四","五","六"];
  data.weekly=data.weekly||{};
@@ -159,16 +159,20 @@ function applyWeekly(){
 function setShop(ds,v){data.shops=data.shops||{};data.shops[ds]=v.trim();save();}
 function renderPickup(t,orders){
  const q=document.getElementById("q").value.trim();
- const list=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered&&(!q||p.name.includes(q)));
- document.getElementById("pickup").innerHTML="<h3>🍽 領餐名單（點自己姓名領餐）</h3>"+(list.length?
-  `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;">`+list.map(p=>{const o=orders[p.name];
-   return `<div style="border:1px solid #e5e7eb;border-radius:12px;padding:10px;text-align:center;${o.picked?"background:#f0fdf4;":""}">
-   <div style="font-size:17px;font-weight:700;">${p.name}</div>
-   <div class="small">${p.group}｜$${o.price||dayPrice(t)}</div>
-   ${o.picked?`<button class="done" style="width:100%;margin-top:6px;" onclick="unpick('${p.name}')">✅ 已領餐</button>`
-             :`<button style="width:100%;margin-top:6px;padding:12px;" onclick="pick('${p.name}')">已領餐</button>`}
-   </div>`;}).join("")+"</div>"
-  :'<div class="small">這天還沒有訂餐名單</div>');
+ const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
+ const tabs=["全部",...GROUPS].map(g=>{
+  const n=all.filter(p=>(g==="全部"||p.group===g)&&!orders[p.name].picked).length;
+  return `<button class="${g===pickupGroup?"on":"ghost"}" onclick="pickupGroup='${g}';render()">${g}未領(${n})</button>`;}).join("");
+ const match=p=>(pickupGroup==="全部"||p.group===pickupGroup)&&(!q||p.name.includes(q));
+ const unpicked=all.filter(p=>!orders[p.name].picked&&match(p));
+ const picked=all.filter(p=>orders[p.name].picked&&match(p));
+ const row=p=>{const o=orders[p.name];return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #eef2f7;">
+  <span style="font-size:17px;font-weight:700;">${p.name} <span class="small">${p.group}｜$${o.price||dayPrice(t)}</span></span>
+  ${o.picked?`<button class="done" onclick="unpick('${p.name}')">✅ 已領</button>`:`<button style="padding:10px 22px;" onclick="pick('${p.name}')">已領餐</button>`}</div>`;};
+ document.getElementById("pickup").innerHTML="<h3>🍽 領餐名單（找自己姓名點已領餐）</h3>"
+  +`<div class="tabs">${tabs}</div>`
+  +(unpicked.length?unpicked.map(row).join(""):'<div class="small">這個分類已全部領完 🎉</div>')
+  +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary>${picked.map(row).join("")}</details>`:"");
 }
 function render(){renderWeekly();renderWeeklySetup();
  const t=curDate(); document.getElementById("dateTag").textContent=(t===today()?"今日 ":"編輯日期 ")+t;
