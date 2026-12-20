@@ -289,7 +289,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
    return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}${bal!==undefined&&bal<200&&g!=="老師"?` <button onclick="event.preventDefault();notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}</span></summary>
    <div class="small" style="margin:6px 0;">累計儲值 $${topup}｜累計扣款 $${spent}｜共 ${clean.length} 筆</div>
    ${clean.length?`<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="background:#f8fafc;color:#64748b;"><th style="text-align:left;padding:4px 6px;">日期</th><th style="text-align:left;padding:4px 6px;">項目</th><th style="text-align:right;padding:4px 6px;">金額</th><th style="text-align:right;padding:4px 6px;">結餘</th></tr>${rows}</table>`:'<div class="small">尚無餐費紀錄</div>'}
-   <div style="margin-top:6px;"><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
+   <div style="margin-top:6px;display:flex;gap:6px;"><button onclick="downloadOne('${p.name}')">⬇ 下載明細</button><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
   }).join("")+"</details>";
  }).join("");
 }
@@ -317,6 +317,26 @@ function transfer(n){const t=today();
 function changePrice(n){const t=curDate();const o=(data.orders[t]||{})[n];if(!o)return;const old=o.price||data.price;const pr=Number(prompt(t+' '+n+' 新餐價（原 $'+old+'）：',old));if(!pr||pr<=0||pr===old)return;
  if(o.picked){const diff=pr-old;if(!confirm('已領餐改價：餘額將'+(diff>0?'再扣 $'+diff:'退回 $'+(-diff))+'，確定？'))return;data.balances[n]=(data.balances[n]||0)-diff;data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+pr+"）",amt:-diff});}
  o.price=pr;save();render();}
+
+function downloadOne(name){
+ const person=data.people.find(p=>p.name===name)||{group:""};
+ const daily={};
+ (data.history||[]).filter(h=>h.name===name).forEach(h=>{
+  const type=/領餐扣款|取消已領退費|餐價修正/.test(h.type)?"領餐扣款":h.type;
+  const key=h.date+"|"+type;daily[key]=(daily[key]||0)+Number(h.amt);
+ });
+ const esc=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+ const rows=[[person.group+" "+name+" 餐費明細"],["日期","項目","金額","結餘"]];
+ let run=0;
+ Object.keys(daily).filter(k=>daily[k]!==0).sort().forEach(k=>{
+  const parts=k.split("|");run+=daily[k];
+  rows.push([parts[0],parts[1],daily[k],run]);
+ });
+ rows.push(["","目前餘額","",data.balances[name]??run]);
+ const csv="\ufeff"+rows.map(r=>r.map(esc).join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+ a.download=name+"_餐費明細_"+today()+".csv";a.click();
+}
 function deletePerson(n){if(!confirm('刪除名單 '+n+'？餐費紀錄會保留，之後可重新新增。'))return;data.people=data.people.filter(p=>p.name!==n);save();render();}
 function addStudents(){const g=document.getElementById("addGroup").value;
  document.getElementById("bulk").value.split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{
