@@ -195,7 +195,10 @@ function renderPickup(t,orders){
   :`<span style="position:relative;display:block;"><button style="width:100%;padding:14px 4px;font-size:16px;" onclick="pick('${p.name}')">${p.name}</button><button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button></span>`;};
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
-  +(unpicked.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;">`+unpicked.map(row).join("")+"</div>":'<div class="small">這個分類已全部領完 🎉</div>')
+  +(unpicked.length?GROUPS.map(g=>{const gl=unpicked.filter(p=>p.group===g);if(!gl.length)return "";
+   return (pickupGroup==="全部"?`<div style="font-weight:800;margin:12px 0 6px;color:#1d4ed8;">${g}（${gl.length}）</div>`:"")
+   +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">`+gl.map(row).join("")+"</div>";}).join("")
+  :'<div class="small">這個分類已全部領完 🎉</div>')
   +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;">${picked.map(row).join("")}</div></details>`:"");
 }
 function render(){renderWeekly();renderWeeklySetup();
