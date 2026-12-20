@@ -19,8 +19,8 @@
 <select id="sel"></select><input type="number" id="amt" placeholder="儲值金額" style="width:110px"><button onclick="topup()">儲值</button></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
 <select id="priceSel" onchange="document.getElementById('price').value=this.value">
-<option value="">選擇餐價</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option></select>
-<input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice()">設定今日餐價</button>
+<option value="">選擇餐價</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option><option>130</option><option>140</option><option>150</option></select>
+<input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice(false)">套用到該日未領餐</button><button class="ghost" onclick="setPrice(true)">連已領一起改</button>
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
@@ -36,6 +36,7 @@ function today(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"A
 function fmtDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function parseDate(ds){const[a,b,c]=ds.split("-").map(Number);return new Date(a,b-1,c);}
 function curDate(){return selectedDate||today();}
+function dayPrice(t){return (data.dayPrices&&data.dayPrices[t])||data.price;}
 async function loadCloud(){
  try{
   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
@@ -142,18 +143,20 @@ function render(){renderWeekly();renderWeeklySetup();
  const orders=data.orders[t]||{};
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
  const picked=all.filter(p=>orders[p.name].picked);
- document.getElementById("summary").innerHTML=`${t===today()?"今日":"該日"}訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜每餐 $${data.price}`;
+ document.getElementById("summary").innerHTML=`${t===today()?"今日":"該日"}訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜該日餐價 $${dayPrice(t)}`;
  document.getElementById("groupTabs").innerHTML=GROUPS.map(g=>{
   const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
   return `<button class="${g===group?"on":"ghost"}" onclick="group='${g}';render()">${g}（${n}）</button>`;}).join("");
  const q=document.getElementById("q").value.trim();
- const list=people(group).filter(p=>!q||p.name.includes(q));
+ const list=(q?data.people:people(group)).filter(p=>!q||p.name.includes(q));
  document.getElementById("list").innerHTML=list.length?list.map(p=>{
   const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
   let btns="";
   if(!o.ordered){let opts='';for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===data.price?'selected':''}>$${pr}</option>`;btns=`<select id="pr_${p.name}">${opts}</select><button onclick="order('${p.name}',Number(document.getElementById('pr_${p.name}').value))">訂餐</button><button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;}
-  else if(o.picked)btns=`<span class="small">$${o.price||data.price}</span><button class="done" disabled>✅已領</button><button class="ghost" onclick="changePrice('${p.name}')">改餐價</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`;
-  else btns=`<span class="small">$${o.price||data.price}</span><button onclick="pick('${p.name}')">領餐勾選</button><button class="ghost" onclick="changePrice('${p.name}')">改餐價</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消訂餐</button>`;
+  else{let opts='';const cur=o.price||dayPrice(t);for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===cur?'selected':''}>$${pr}</option>`;if(cur%10!==0||cur<60||cur>150)opts+=`<option value="${cur}" selected>$${cur}</option>`;
+   const priceSel=`<select onchange="setPriceOne('${p.name}',Number(this.value))">${opts}</select><button class="ghost" onclick="changePrice('${p.name}')">手動</button>`;
+   btns=o.picked?`${priceSel}<button class="done" disabled>✅已領</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`
+   :`${priceSel}<button onclick="pick('${p.name}')">領餐勾選</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消訂餐</button>`;}
   return `<div class="row"><span>${p.name} <span class="${data.balances[p.name]===undefined?"small":(bal<200?"warn":"small")}" style="font-size:12px;">${data.balances[p.name]===undefined?"未入餐費":"餘額 $"+bal+(bal<200?" ⚠️不足200":"")}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
  }).join(""):"尚無名單，請在導師區新增。";
  const selEl=document.getElementById("sel"); const selVal=selEl.value;
@@ -162,22 +165,22 @@ function render(){renderWeekly();renderWeeklySetup();
  document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
   const bal=data.balances[p.name]||0;
   const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?` <button class="ghost" onclick="notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}<br><span class="small">${hist||"無紀錄"}</span></div>`;
+  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：${data.balances[p.name]===undefined?"未入餐費":`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>`}${g!=="老師"&&data.balances[p.name]!==undefined&&bal<200?` <button class="ghost" onclick="notifyOne('${p.name}',${bal})">📣通知家長</button>`:""} <button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button><br><span class="small">${hist||"無紀錄"}</span></div>`;
  }).join("")).join("");
 }
 function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 訂餐 $'+(pr||data.price)+'？'))return; if(!data.orders[t])data.orders[t]={};
- data.orders[t][n]={ordered:true,picked:false,price:pr||data.price};
+ data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};
  save();render();}
 function orderManual(n){const pr=Number(prompt(n+' 餐價：'));if(pr>0)order(n,pr);}
-function unpick(n){const t=curDate();if(!confirm(t+' '+n+' 取消已領並退費？'))return;const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||data.price;data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
+function unpick(n){const t=curDate();if(!confirm(t+' '+n+' 取消已領並退費？'))return;const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
 function pick(n){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 已領餐並扣款？'))return;const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
- const pr=o.price||data.price; data.balances[n]=(data.balances[n]||0)-pr;
+ const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
  if(data.balances[n]<200)alert(n+" 餘額 $"+data.balances[n]+"，低於200元，請通知家長儲值！");
  save();render();}
 function cancelOrder(n){const t=curDate();
  if(!confirm(t+' '+n+' 取消訂餐？（未領餐不扣款、不退費）'))return;
- delete data.orders[t][n];
+ data.orders[t][n]={ordered:false,picked:false,cancelled:true};
  save();render();}
 function transfer(n){const t=today();
  const to=prompt("把 "+n+" 的餐轉給誰？輸入對方姓名（對方不用再扣款）：");
@@ -190,16 +193,25 @@ function transfer(n){const t=today();
 function changePrice(n){const t=curDate();const o=(data.orders[t]||{})[n];if(!o)return;const old=o.price||data.price;const pr=Number(prompt(t+' '+n+' 新餐價（原 $'+old+'）：',old));if(!pr||pr<=0||pr===old)return;
  if(o.picked){const diff=pr-old;if(!confirm('已領餐改價：餘額將'+(diff>0?'再扣 $'+diff:'退回 $'+(-diff))+'，確定？'))return;data.balances[n]=(data.balances[n]||0)-diff;data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+pr+"）",amt:-diff});}
  o.price=pr;save();render();}
+function deletePerson(n){if(!confirm('刪除名單 '+n+'？餐費紀錄會保留，之後可重新新增。'))return;data.people=data.people.filter(p=>p.name!==n);save();render();}
 function addStudents(){const g=document.getElementById("addGroup").value;
  document.getElementById("bulk").value.split(/\n/).map(s=>s.trim()).filter(Boolean).forEach(n=>{
-  if(!data.people.some(p=>p.name===n))data.people.push({name:n,group:g});});
+  if(data.people.some(p=>p.name===n))alert(n+' 已在名單（同名會共用餐費，請改名區分，如加班級）');else data.people.push({name:n,group:g});});
  document.getElementById("bulk").value=""; save();render();}
 function topup(){const n=document.getElementById("sel").value; const a=Number(document.getElementById("amt").value)||0;
- if(!n||a<=0){alert("請選學生並輸入儲值金額");return;}
+ if(!n||a===0){alert("請選學生並輸入儲值金額（修正可輸入負數）");return;}
  data.balances[n]=(data.balances[n]||0)+a;
- data.history.push({date:today(),name:n,type:"儲值",amt:a});
+ data.history.push({date:today(),name:n,type:a>0?"儲值":"餐費修正",amt:a});
  save();render();alert(n+" 儲值 $"+a+"，結餘 $"+data.balances[n]);}
-function setPrice(){const a=Number(document.getElementById("price").value)||0; if(a<=0)return; data.price=a; save();render();}
+function setPriceOne(n,pr){const t=curDate();const o=(data.orders[t]||{})[n];if(!o||!pr)return;const old=o.price||dayPrice(t);if(pr===old)return;
+ if(o.picked){const diff=pr-old;if(!confirm(t+' '+n+' 已領餐改價 $'+old+'→$'+pr+'，餘額將'+(diff>0?'再扣 $'+diff:'退回 $'+(-diff))+'，確定？')){render();return;}data.balances[n]=(data.balances[n]||0)-diff;data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+pr+"）",amt:-diff});}
+ o.price=pr;save();render();}
+function setPrice(includePicked){const a=Number(document.getElementById("price").value)||0; if(a<=0){alert("請先選或輸入餐價");return;}
+ const t=curDate();const orders=data.orders[t]||{};const targets=Object.keys(orders).filter(n=>orders[n].ordered&&(!orders[n].picked||includePicked));
+ if(!confirm(t+' 餐價改為 $'+a+'，套用到 '+targets.length+' 人'+(includePicked?'（含已領，自動補退差額）':'（未領餐）')+'？'))return;
+ data.dayPrices=data.dayPrices||{};data.dayPrices[t]=a;if(t===today())data.price=a;
+ targets.forEach(n=>{const o=orders[n];const old=o.price||dayPrice(t);if(o.picked&&old!==a){data.balances[n]=(data.balances[n]||0)-(a-old);data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+a+"）",amt:-(a-old)});}o.price=a;});
+ save();render();alert(t+' 餐價已改為 $'+a+'，共套用 '+targets.length+' 人');}
 const TEACHER_HASH="03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
 async function toggleTeacher(){const el=document.getElementById("teacher");
  if(el.style.display==="none"){
