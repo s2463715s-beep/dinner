@@ -22,7 +22,7 @@
 <option value="">選擇餐價</option><option>60</option><option>70</option><option>80</option><option>90</option><option>100</option><option>110</option><option>120</option><option>130</option><option>140</option><option>150</option></select>
 <input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice(false)">套用到該日未領餐</button><button class="ghost" onclick="setPrice(true)">連已領一起改</button>
 
-<button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
+
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="weeklySetup"></div><div id="balances" style="margin-top:10px;"></div></div></div>
@@ -165,7 +165,7 @@ function render(){renderWeekly();renderWeeklySetup();
  document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
   const bal=data.balances[p.name]||0;
   const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：${data.balances[p.name]===undefined?"未入餐費":`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>`}${g!=="老師"&&data.balances[p.name]!==undefined&&bal<200?` <button class="ghost" onclick="notifyOne('${p.name}',${bal})">📣通知家長</button>`:""} <button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button><br><span class="small">${hist||"無紀錄"}</span></div>`;
+  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：${data.balances[p.name]===undefined?"未入餐費":`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>`}${g!=="老師"&&data.balances[p.name]!==undefined&&bal<200?``:""} <button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button><br><span class="small">${hist||"無紀錄"}</span></div>`;
  }).join("")).join("");
 }
 function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 訂餐 $'+(pr||data.price)+'？'))return; if(!data.orders[t])data.orders[t]={};
