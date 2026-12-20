@@ -196,8 +196,7 @@ function renderPickup(t,orders){
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
   +(unpicked.length?GROUPS.map(g=>{const gl=unpicked.filter(p=>p.group===g);if(!gl.length)return "";
-   return (pickupGroup==="全部"?`<div style="font-weight:800;margin:12px 0 6px;color:#1d4ed8;">${g}（${gl.length}）</div>`:"")
-   +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">`+gl.map(row).join("")+"</div>";}).join("")
+   return `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">`+gl.map(row).join("")+"</div>";}).join("")
   :'<div class="small">這個分類已全部領完 🎉</div>')
   +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;">${picked.map(row).join("")}</div></details>`:"");
 }
