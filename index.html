@@ -49,7 +49,7 @@ details summary{list-style:none}
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadPdf()">⬇ PDF下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button><button class="ghost" onclick="document.getElementById('importFile').click()">⬆ 匯入還原</button><input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(this)">
-<button class="ghost" onclick="changePassword()">🔑 修改密碼</button><button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
+<button class="ghost" onclick="changePassword()">🔑 修改密碼</button><button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="fixSyncPassword()">🔐 同步密碼設為固定</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
@@ -98,6 +98,21 @@ async function pushCloud(retry){
   if(retry<3)setTimeout(()=>pushCloud(retry+1),800*(retry+1));
   else document.getElementById("syncTag").textContent="☁️ 同步失敗，資料已存在本機";
  }
+}
+
+async function fixSyncPassword(){
+ const token=localStorage.getItem("dinnerSyncToken");
+ if(!token){alert("這台裝置還沒設定同步鑰匙，請先按「設定雲端同步」");return;}
+ if(!confirm("將「開啟同步」密碼固定設為預設密碼，之後所有裝置都用這組開啟同步，確定？"))return;
+ const enc=await encryptToken(token,"1234");
+ const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+ let sha=null;
+ const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/sync-config.json",{headers:h});
+ if(g.ok)sha=(await g.json()).sha;
+ const body={message:"同步密碼固定設定",content:btoa(JSON.stringify(enc))};
+ if(sha)body.sha=sha;
+ const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/sync-config.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
+ alert(r.ok?"✅ 同步密碼已固定，之後按「開啟同步」輸入預設密碼即可":"設定失敗（"+r.status+"），請再試一次");
 }
 async function setupSync(){
  const t=prompt("貼上雲端同步鑰匙（class-sync 那把，勾選 dinner repo 後使用）：");
