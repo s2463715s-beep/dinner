@@ -220,10 +220,9 @@ function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '
  save();render();}
 function orderManual(n){const pr=Number(prompt(n+' 餐價：'));if(pr>0)order(n,pr);}
 function unpick(n){const t=curDate();if(!confirm(t+' '+n+' 取消已領並退費？'))return;const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
-function pick(n){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 已領餐並扣款？'))return;const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
+function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
  const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
- if(data.balances[n]<200)alert(n+" 餘額 $"+data.balances[n]+"，低於200元，請通知家長儲值！");
  save();render();}
 function cancelOrder(n){const t=curDate();
  if(!confirm(t+' '+n+' 取消訂餐？（未領餐不扣款、不退費）'))return;
