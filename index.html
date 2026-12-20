@@ -3,7 +3,7 @@
 <style>
 *{box-sizing:border-box}
 body{font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#fff3e0,#fffaf2 260px);margin:0 auto;padding:16px;color:#3f2a14;max-width:760px;-webkit-font-smoothing:antialiased}
-h1{font-size:22px;margin:6px 2px 14px;letter-spacing:.5px}
+h1{font-size:22px;margin:0 0 14px;letter-spacing:.5px;background:linear-gradient(135deg,#f97316,#f59e0b);color:#fff;padding:18px;border-radius:18px;box-shadow:0 8px 24px rgba(249,115,22,.35)}
 h3{font-size:17px;margin:16px 0 8px}
 .card{background:#fff;border:1px solid #f3ddba;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 24px rgba(15,23,42,.07)}
 button{padding:9px 14px;border:0;border-radius:10px;background:#f97316;color:#fff;cursor:pointer;font-size:14px;font-weight:600;box-shadow:0 2px 6px rgba(249,115,22,.35);transition:.15s}
@@ -213,7 +213,10 @@ function render(){renderWeekly();renderWeeklySetup();
  const picked=all.filter(p=>orders[p.name].picked);
  const totalAmt=Object.values(orders).filter(o=>o.ordered).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
  const pickedAmt=Object.values(orders).filter(o=>o.ordered&&o.picked).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
- document.getElementById("summary").innerHTML=`${t===today()?"今日":"該日"}訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜該日餐價 $${dayPrice(t)}<br>💰 當日餐費總額 <b>$${totalAmt}</b>`;
+ document.getElementById("summary").innerHTML=
+  `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;">
+   ${[["訂餐",all.length+"份"],["已領",picked.length],["未領",all.length-picked.length],["餐價","$"+dayPrice(t)]].map(x=>`<div style="background:#fff;border-radius:12px;padding:10px 2px;"><div style="font-size:12px;color:#8a5a1e;">${x[0]}</div><div style="font-size:20px;font-weight:800;">${x[1]}</div></div>`).join("")}
+   </div><div style="text-align:center;margin-top:10px;font-size:18px;">💰 當日餐費總額 <b style="color:#ea580c;font-size:22px;">$${totalAmt}</b></div>`;
  renderPickup(t,orders);
  document.getElementById("groupTabs").innerHTML=GROUPS.map(g=>{
   const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
