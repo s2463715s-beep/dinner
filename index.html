@@ -190,13 +190,13 @@ function renderPickup(t,orders){
  const match=p=>(pickupGroup==="全部"||p.group===pickupGroup)&&(!q||p.name.includes(q));
  const unpicked=all.filter(p=>!orders[p.name].picked&&match(p));
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
- const row=p=>{const o=orders[p.name];return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #eef2f7;">
-  <span style="font-size:17px;font-weight:700;">${p.name} <span class="small">${p.group}｜$${o.price||dayPrice(t)}</span></span>
-  ${o.picked?`<button class="done" onclick="unpick('${p.name}')">✅ 已領</button>`:`<span><button class="ghost" onclick="cancelOrder('${p.name}')">退訂</button> <button style="padding:10px 22px;" onclick="pick('${p.name}')">待領餐</button></span>`}</div>`;};
- document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（找自己姓名點待領餐）</h3>"
+ const row=p=>{const o=orders[p.name];return o.picked
+  ?`<button class="done" style="padding:14px 4px;font-size:16px;" onclick="unpick('${p.name}')">✅ ${p.name}</button>`
+  :`<span style="position:relative;display:block;"><button style="width:100%;padding:14px 4px;font-size:16px;" onclick="pick('${p.name}')">${p.name}</button><button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button></span>`;};
+ document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
-  +(unpicked.length?unpicked.map(row).join(""):'<div class="small">這個分類已全部領完 🎉</div>')
-  +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary>${picked.map(row).join("")}</details>`:"");
+  +(unpicked.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;">`+unpicked.map(row).join("")+"</div>":'<div class="small">這個分類已全部領完 🎉</div>')
+  +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px;">${picked.map(row).join("")}</div></details>`:"");
 }
 function render(){renderWeekly();renderWeeklySetup();
  const t=curDate(); document.getElementById("dateTag").textContent=(t===today()?"今日 ":"編輯日期 ")+t;
