@@ -162,7 +162,7 @@ function renderPickup(t,orders){
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
  const tabs=["全部",...GROUPS].map(g=>{
   const n=all.filter(p=>(g==="全部"||p.group===g)&&!orders[p.name].picked).length;
-  return `<button class="${g===pickupGroup?"on":"ghost"}" onclick="pickupGroup='${g}';render()">${g}待領(${n})</button>`;}).join("");
+  return `<button class="${g===pickupGroup?"on":"ghost"}" onclick="pickupGroup='${g}';render()">${g}(${n})</button>`;}).join("");
  const match=p=>(pickupGroup==="全部"||p.group===pickupGroup)&&(!q||p.name.includes(q));
  const unpicked=all.filter(p=>!orders[p.name].picked&&match(p));
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
