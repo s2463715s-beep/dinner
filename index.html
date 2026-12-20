@@ -33,7 +33,7 @@ details summary{list-style:none}
 <div id="pickup"></div><h3 style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;">➕ 臨時加退訂</h3><div class="tabs" id="groupTabs"></div>
 <div id="list"></div></div>
 
-<div class="card"><b>導師：餐費管理</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
+<div class="card"><b>餐費財務</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
 <div id="teacher" style="display:none;">
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;">
 <select id="addGroup"><option>國一</option><option>國二</option><option>國三</option><option>老師</option></select>
@@ -229,7 +229,7 @@ function render(){renderWeekly();renderWeeklySetup();
    btns=o.picked?`${priceSel}<button class="done" disabled>✅已領</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`
    :`${priceSel}<button onclick="pick('${p.name}')">領餐勾選</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消訂餐</button>`;}
   return `<div class="row"><span>${p.name}</span><span style="display:flex;gap:6px;">${btns}</span></div>`;
- }).join(""):"尚無名單，請在導師區新增。";
+ }).join(""):"尚無名單，請在餐費財務區新增。";
  const selEl=document.getElementById("sel"); const selVal=selEl.value;
  selEl.innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
  if(selVal)selEl.value=selVal;
