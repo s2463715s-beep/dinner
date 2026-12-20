@@ -47,6 +47,7 @@ details summary{list-style:none}
 <input type="number" id="price" placeholder="或手動輸入" style="width:110px"><button onclick="setPrice(false)">套用到該日未領餐</button><button class="ghost" onclick="setPrice(true)">連已領一起改</button>
 
 
+<button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="weeklySetup"></div><div id="balances" style="margin-top:10px;"></div></div></div>
@@ -249,7 +250,7 @@ function render(){renderWeekly();renderWeeklySetup();
    let run=0; const rows=clean.map(h=>{run+=h.amt;return `<tr><td style="padding:4px 6px;">${h.date.slice(5).replace("-","/")}</td><td style="padding:4px 6px;">${h.type}</td><td style="padding:4px 6px;text-align:right;color:${h.amt>=0?"#16a34a":"#dc2626"};font-weight:700;">${h.amt>=0?"+":""}$${h.amt}</td><td style="padding:4px 6px;text-align:right;">$${run}</td></tr>`;}).reverse().join("");
    const topup=clean.filter(h=>h.type==="儲值").reduce((a,h)=>a+h.amt,0), spent=-clean.filter(h=>h.type==="領餐扣款").reduce((a,h)=>a+h.amt,0);
    const status=bal===undefined?'<span class="small">未入餐費</span>':`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️":""}`;
-   return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}</span></summary>
+   return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}${bal!==undefined&&bal<200&&g!=="老師"?` <button onclick="event.preventDefault();notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}</span></summary>
    <div class="small" style="margin:6px 0;">累計儲值 $${topup}｜累計扣款 $${spent}｜共 ${clean.length} 筆</div>
    ${clean.length?`<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="background:#f8fafc;color:#64748b;"><th style="text-align:left;padding:4px 6px;">日期</th><th style="text-align:left;padding:4px 6px;">項目</th><th style="text-align:right;padding:4px 6px;">金額</th><th style="text-align:right;padding:4px 6px;">結餘</th></tr>${rows}</table>`:'<div class="small">尚無餐費紀錄</div>'}
    <div style="margin-top:6px;"><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
