@@ -192,7 +192,7 @@ function renderPickup(t,orders){
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
  const row=p=>{const o=orders[p.name];return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #eef2f7;">
   <span style="font-size:17px;font-weight:700;">${p.name} <span class="small">${p.group}｜$${o.price||dayPrice(t)}</span></span>
-  ${o.picked?`<button class="done" onclick="unpick('${p.name}')">✅ 已領</button>`:`<button style="padding:10px 22px;" onclick="pick('${p.name}')">待領餐</button>`}</div>`;};
+  ${o.picked?`<button class="done" onclick="unpick('${p.name}')">✅ 已領</button>`:`<span><button class="ghost" onclick="cancelOrder('${p.name}')">退訂</button> <button style="padding:10px 22px;" onclick="pick('${p.name}')">待領餐</button></span>`}</div>`;};
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（找自己姓名點待領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
   +(unpicked.length?unpicked.map(row).join(""):'<div class="small">這個分類已全部領完 🎉</div>')
