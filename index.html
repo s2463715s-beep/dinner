@@ -199,7 +199,7 @@ function renderPickup(t,orders){
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
  const row=p=>{const o=orders[p.name];return o.picked
   ?`<button class="done" style="padding:16px 4px;font-size:17px;border-radius:14px;" onclick="unpick('${p.name}')">✅ ${p.name}</button>`
-  :`<span style="position:relative;display:block;"><button style="width:100%;padding:16px 4px;font-size:17px;border-radius:14px;" onclick="pick('${p.name}')">${p.name}</button><button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button></span>`;};
+  :`<span style="position:relative;display:block;"><button style="width:100%;padding:16px 4px;font-size:17px;border-radius:18px;background:${["#f97316","#ec4899","#3b82f6","#22c55e","#8b5cf6","#eab308"][i%6]};" onclick="pick('${p.name}')">${p.name}</button><button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button></span>`;};
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
   +(unpicked.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;">`+unpicked.slice().sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)).map(row).join("")+"</div>"
