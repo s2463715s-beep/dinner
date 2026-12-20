@@ -130,10 +130,18 @@ function renderWeeklySetup(){
  h+='<button onclick="applyWeekly()">套用本週固定訂餐</button>';
  document.getElementById("weeklySetup").innerHTML=h;
 }
-function toggleWeekly(n,d,on){data.weekly=data.weekly||{};data.weekly[n]=data.weekly[n]||[];if(on&&!data.weekly[n].includes(d))data.weekly[n].push(d);if(!on)data.weekly[n]=data.weekly[n].filter(x=>x!==d);save();}
+function toggleWeekly(n,d,on){data.weekly=data.weekly||{};data.weekly[n]=data.weekly[n]||[];
+ if(on&&!data.weekly[n].includes(d))data.weekly[n].push(d);
+ if(!on)data.weekly[n]=data.weekly[n].filter(x=>x!==d);
+ const now=parseDate(today());const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ const date=new Date(mon);date.setDate(mon.getDate()+d-1);const ds=fmtDate(date);
+ data.orders[ds]=data.orders[ds]||{};
+ if(on){if(!data.orders[ds][n]||!data.orders[ds][n].ordered)data.orders[ds][n]={ordered:true,picked:false,price:dayPrice(ds)};}
+ else if(data.orders[ds][n]&&!data.orders[ds][n].picked){data.orders[ds][n]={ordered:false,picked:false,cancelled:true};}
+ save();render();}
 function applyWeekly(){
  const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
- for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=fmtDate(d); if(ds<today())continue;
+ for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=fmtDate(d);
   data.orders[ds]=data.orders[ds]||{};
   data.people.forEach(p=>{if((data.weekly[p.name]||[]).includes(i+1)&&!data.orders[ds][p.name]){data.orders[ds][p.name]={ordered:true,picked:false};}});}
  save();render();alert("已套用本週固定訂餐");
