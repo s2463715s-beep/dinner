@@ -6,7 +6,7 @@
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
-<div id="pickup"></div><div class="tabs" id="groupTabs"></div>
+<div id="pickup"></div><h3 style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;">➕ 臨時加訂</h3><div class="tabs" id="groupTabs"></div>
 <div id="list"></div></div>
 
 <div class="card"><b>導師：餐費管理</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
@@ -162,14 +162,14 @@ function renderPickup(t,orders){
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
  const tabs=["全部",...GROUPS].map(g=>{
   const n=all.filter(p=>(g==="全部"||p.group===g)&&!orders[p.name].picked).length;
-  return `<button class="${g===pickupGroup?"on":"ghost"}" onclick="pickupGroup='${g}';render()">${g}未領(${n})</button>`;}).join("");
+  return `<button class="${g===pickupGroup?"on":"ghost"}" onclick="pickupGroup='${g}';render()">${g}待領(${n})</button>`;}).join("");
  const match=p=>(pickupGroup==="全部"||p.group===pickupGroup)&&(!q||p.name.includes(q));
  const unpicked=all.filter(p=>!orders[p.name].picked&&match(p));
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
  const row=p=>{const o=orders[p.name];return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px;border-bottom:1px solid #eef2f7;">
   <span style="font-size:17px;font-weight:700;">${p.name} <span class="small">${p.group}｜$${o.price||dayPrice(t)}</span></span>
   ${o.picked?`<button class="done" onclick="unpick('${p.name}')">✅ 已領</button>`:`<button style="padding:10px 22px;" onclick="pick('${p.name}')">已領餐</button>`}</div>`;};
- document.getElementById("pickup").innerHTML="<h3>🍽 領餐名單（找自己姓名點已領餐）</h3>"
+ document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（找自己姓名點已領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
   +(unpicked.length?unpicked.map(row).join(""):'<div class="small">這個分類已全部領完 🎉</div>')
   +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary>${picked.map(row).join("")}</details>`:"");
@@ -194,7 +194,7 @@ function render(){renderWeekly();renderWeeklySetup();
    const priceSel=`<select onchange="setPriceOne('${p.name}',Number(this.value))">${opts}</select><button class="ghost" onclick="changePrice('${p.name}')">手動</button>`;
    btns=o.picked?`${priceSel}<button class="done" disabled>✅已領</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`
    :`${priceSel}<button onclick="pick('${p.name}')">領餐勾選</button><button class="ghost" onclick="cancelOrder('${p.name}')">取消訂餐</button>`;}
-  return `<div class="row"><span>${p.name} <span class="${data.balances[p.name]===undefined?"small":(bal<200?"warn":"small")}" style="font-size:12px;">${data.balances[p.name]===undefined?"未入餐費":"餘額 $"+bal+(bal<200?" ⚠️不足200":"")}</span></span><span style="display:flex;gap:6px;">${btns}</span></div>`;
+  return `<div class="row"><span>${p.name}</span><span style="display:flex;gap:6px;">${btns}</span></div>`;
  }).join(""):"尚無名單，請在導師區新增。";
  const selEl=document.getElementById("sel"); const selVal=selEl.value;
  selEl.innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
