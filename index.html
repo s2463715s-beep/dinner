@@ -209,7 +209,7 @@ function render(){renderWeekly();renderWeeklySetup();
   const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
   return `<button class="${g===group?"on":"ghost"}" onclick="group='${g}';render()">${g}（${n}）</button>`;}).join("");
  const q=document.getElementById("q").value.trim();
- const list=(q?data.people:people(group)).filter(p=>!q||p.name.includes(q));
+ const list=(q?data.people:people(group)).filter(p=>(!q||p.name.includes(q))&&!(orders[p.name]&&orders[p.name].ordered));
  document.getElementById("list").innerHTML=list.length?list.map(p=>{
   const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
   let btns="";
