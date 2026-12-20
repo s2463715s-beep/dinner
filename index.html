@@ -246,7 +246,7 @@ function render(){renderWeekly();renderWeeklySetup();
     daily[key]=daily[key]||{date:h.date,type:isMeal?"領餐扣款":h.type,amt:0,order:Object.keys(daily).length};
     daily[key].amt+=h.amt;
    });
-   const clean=Object.values(daily).filter(x=>x.amt!==0).sort((a,b)=>a.order-b.order);
+   const clean=Object.values(daily).filter(x=>x.amt!==0).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.order-b.order);
    let run=0; const rows=clean.map(h=>{run+=h.amt;return `<tr><td style="padding:4px 6px;">${h.date.slice(5).replace("-","/")}</td><td style="padding:4px 6px;">${h.type}</td><td style="padding:4px 6px;text-align:right;color:${h.amt>=0?"#16a34a":"#dc2626"};font-weight:700;">${h.amt>=0?"+":""}$${h.amt}</td><td style="padding:4px 6px;text-align:right;">$${run}</td></tr>`;}).reverse().join("");
    const topup=clean.filter(h=>h.type==="儲值").reduce((a,h)=>a+h.amt,0), spent=-clean.filter(h=>h.type==="領餐扣款").reduce((a,h)=>a+h.amt,0);
    const status=bal===undefined?'<span class="small">未入餐費</span>':`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️":""}`;
