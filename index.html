@@ -349,7 +349,7 @@ async function autoBackup(){
  }catch(e){}
 }
 
-function downloadPdf(onlyName){
+async function downloadPdf(onlyName){
  const people=data.people.filter(p=>!onlyName||p.name===onlyName)
   .sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)||a.name.localeCompare(b.name,"zh-Hant"));
  let body="";
@@ -365,20 +365,29 @@ function downloadPdf(onlyName){
    if(parts[1]==="儲值")top+=daily[k];else if(daily[k]<0)spent+=-daily[k];
    return `<tr><td>${parts[0]}</td><td>${parts[1]}</td><td style="text-align:right;">$${daily[k]}</td><td style="text-align:right;">$${run}</td></tr>`;
   }).join("");
-  body+=`<h2>${person.group} ${person.name}</h2>
-   <p>累計儲值 $${top}｜累計扣款 $${spent}｜目前餘額 $${data.balances[person.name]??run}</p>
-   <table><tr><th>日期</th><th>項目</th><th>金額</th><th>結餘</th></tr>${rows||'<tr><td colspan="4">尚未入餐費</td></tr>'}</table>`;
+  body+=`<h2 style="font-size:16px;margin:22px 0 4px;">${person.group} ${person.name}</h2>
+   <p style="margin:4px 0 8px;font-size:13px;color:#444;">累計儲值 $${top}｜累計扣款 $${spent}｜目前餘額 $${data.balances[person.name]??run}</p>
+   <table style="width:100%;border-collapse:collapse;font-size:13px;">
+   <tr><th style="border:1px solid #ccc;padding:6px 8px;background:#eef2f7;text-align:left;">日期</th><th style="border:1px solid #ccc;padding:6px 8px;background:#eef2f7;text-align:left;">項目</th><th style="border:1px solid #ccc;padding:6px 8px;background:#eef2f7;text-align:left;">金額</th><th style="border:1px solid #ccc;padding:6px 8px;background:#eef2f7;text-align:left;">結餘</th></tr>
+   ${rows||'<tr><td colspan="4" style="border:1px solid #ccc;padding:6px 8px;">尚未入餐費</td></tr>'}</table>`;
  });
- const w=window.open("","_blank");
- w.document.write(`<html><head><meta charset="utf-8"><title>餐費明細</title>
- <style>body{font-family:"Microsoft JhengHei",sans-serif;padding:24px;color:#111;}
- h1{font-size:20px;}h2{font-size:16px;margin:22px 0 4px;}
- table{width:100%;border-collapse:collapse;font-size:13px;}
- th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}
- th{background:#eef2f7;}p{margin:4px 0 8px;font-size:13px;color:#444;}</style></head>
- <body><h1>文鼎餐費明細${onlyName?"（"+onlyName+"）":"（全部）"}　${today()}</h1>${body}
- <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
- w.document.close();
+ const box=document.createElement("div");
+ box.style.cssText="position:absolute;left:-9999px;top:0;width:760px;background:#fff;color:#111;padding:24px;font-family:'Microsoft JhengHei',sans-serif;";
+ box.innerHTML=`<h1 style="font-size:20px;">文鼎餐費明細${onlyName?"（"+onlyName+"）":"（全部）"}　${today()}</h1>`+body;
+ document.body.appendChild(box);
+ try{
+  if(!window.html2canvas)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+  if(!window.jspdf)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+  const canvas=await html2canvas(box,{scale:2});
+  const pdf=new jspdf.jsPDF("p","mm","a4");
+  const imgW=210,pageH=297,imgH=canvas.height*imgW/canvas.width;
+  let left=imgH,pos=0;
+  pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,pos,imgW,imgH);
+  left-=pageH;
+  while(left>0){pos-=pageH;pdf.addPage();pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,pos,imgW,imgH);left-=pageH;}
+  pdf.save((onlyName?onlyName+"_餐費明細_":"餐費明細全部_")+today()+".pdf");
+ }catch(e){alert("PDF 下載失敗，請檢查網路後再試");}
+ box.remove();
 }
 function downloadOne(name){
  const person=data.people.find(p=>p.name===name)||{group:""};
