@@ -205,7 +205,7 @@ function render(){renderWeekly();renderWeeklySetup();
  const picked=all.filter(p=>orders[p.name].picked);
  const totalAmt=Object.values(orders).filter(o=>o.ordered).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
  const pickedAmt=Object.values(orders).filter(o=>o.ordered&&o.picked).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
- document.getElementById("summary").innerHTML=`${t===today()?"今日":"該日"}訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜該日餐價 $${dayPrice(t)}<br>💰 當日餐費總額 <b>$${totalAmt}</b>（已領扣款 $${pickedAmt}｜未領 $${totalAmt-pickedAmt}）`;
+ document.getElementById("summary").innerHTML=`${t===today()?"今日":"該日"}訂餐 <b>${all.length}</b> 份｜已領 <b>${picked.length}</b>｜未領 <b>${all.length-picked.length}</b>｜該日餐價 $${dayPrice(t)}<br>💰 當日餐費總額 <b>$${totalAmt}</b>`;
  renderPickup(t,orders);
  document.getElementById("groupTabs").innerHTML=GROUPS.map(g=>{
   const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
