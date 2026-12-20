@@ -79,18 +79,24 @@ async function loadCloud(){
 }
 let saveTimer=null; let localEditedAt=0;
 function save(){localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
-async function pushCloud(){
+async function pushCloud(retry){
+ retry=retry||0;
  const token=localStorage.getItem("dinnerSyncToken"); if(!token)return;
  try{
   const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
   let sha=null;
-  const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{headers:h});
+  const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json?t="+Date.now(),{headers:h});
   if(g.ok)sha=(await g.json()).sha;
   const body={message:"晚餐資料同步",content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))};
   if(sha)body.sha=sha;
   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
-  document.getElementById("syncTag").textContent=r.ok?"☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW"):"☁️ 同步失敗";
- }catch(e){document.getElementById("syncTag").textContent="☁️ 同步失敗";}
+  if(r.ok){document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}
+  else if(retry<3){setTimeout(()=>pushCloud(retry+1),800*(retry+1));}
+  else{document.getElementById("syncTag").textContent="☁️ 同步失敗("+r.status+")，資料已存在本機";}
+ }catch(e){
+  if(retry<3)setTimeout(()=>pushCloud(retry+1),800*(retry+1));
+  else document.getElementById("syncTag").textContent="☁️ 同步失敗，資料已存在本機";
+ }
 }
 async function setupSync(){
  const t=prompt("貼上雲端同步鑰匙（class-sync 那把，勾選 dinner repo 後使用）：");
