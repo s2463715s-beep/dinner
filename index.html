@@ -48,7 +48,7 @@ details summary{list-style:none}
 
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
-<button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button><button class="ghost" onclick="document.getElementById('importFile').click()">⬆ 匯入還原</button><input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(this)">
+<button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadPdf()">⬇ PDF下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button><button class="ghost" onclick="document.getElementById('importFile').click()">⬆ 匯入還原</button><input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(this)">
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
@@ -289,7 +289,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
    return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}${bal!==undefined&&bal<200&&g!=="老師"?` <button onclick="event.preventDefault();notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}</span></summary>
    <div class="small" style="margin:6px 0;">累計儲值 $${topup}｜累計扣款 $${spent}｜共 ${clean.length} 筆</div>
    ${clean.length?`<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="background:#f8fafc;color:#64748b;"><th style="text-align:left;padding:4px 6px;">日期</th><th style="text-align:left;padding:4px 6px;">項目</th><th style="text-align:right;padding:4px 6px;">金額</th><th style="text-align:right;padding:4px 6px;">結餘</th></tr>${rows}</table>`:'<div class="small">尚無餐費紀錄</div>'}
-   <div style="margin-top:6px;display:flex;gap:6px;"><button onclick="downloadOne('${p.name}')">⬇ 下載明細</button><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
+   <div style="margin-top:6px;display:flex;gap:6px;"><button onclick="downloadOne('${p.name}')">⬇ 下載明細</button><button class="ghost" onclick="downloadPdf('${p.name}')">⬇ PDF</button><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
   }).join("")+"</details>";
  }).join("");
 }
@@ -347,6 +347,38 @@ async function autoBackup(){
     content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))})});
   if(r.ok)localStorage.setItem(key,"1");
  }catch(e){}
+}
+
+function downloadPdf(onlyName){
+ const people=data.people.filter(p=>!onlyName||p.name===onlyName)
+  .sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)||a.name.localeCompare(b.name,"zh-Hant"));
+ let body="";
+ people.forEach(person=>{
+  const daily={};
+  (data.history||[]).filter(h=>h.name===person.name).forEach(h=>{
+   const type=/領餐扣款|取消已領退費|餐價修正/.test(h.type)?"領餐扣款":h.type;
+   const key=h.date+"|"+type;daily[key]=(daily[key]||0)+Number(h.amt);
+  });
+  let run=0,top=0,spent=0;
+  const rows=Object.keys(daily).filter(k=>daily[k]!==0).sort().map(k=>{
+   const parts=k.split("|");run+=daily[k];
+   if(parts[1]==="儲值")top+=daily[k];else if(daily[k]<0)spent+=-daily[k];
+   return `<tr><td>${parts[0]}</td><td>${parts[1]}</td><td style="text-align:right;">$${daily[k]}</td><td style="text-align:right;">$${run}</td></tr>`;
+  }).join("");
+  body+=`<h2>${person.group} ${person.name}</h2>
+   <p>累計儲值 $${top}｜累計扣款 $${spent}｜目前餘額 $${data.balances[person.name]??run}</p>
+   <table><tr><th>日期</th><th>項目</th><th>金額</th><th>結餘</th></tr>${rows||'<tr><td colspan="4">尚未入餐費</td></tr>'}</table>`;
+ });
+ const w=window.open("","_blank");
+ w.document.write(`<html><head><meta charset="utf-8"><title>餐費明細</title>
+ <style>body{font-family:"Microsoft JhengHei",sans-serif;padding:24px;color:#111;}
+ h1{font-size:20px;}h2{font-size:16px;margin:22px 0 4px;}
+ table{width:100%;border-collapse:collapse;font-size:13px;}
+ th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;}
+ th{background:#eef2f7;}p{margin:4px 0 8px;font-size:13px;color:#444;}</style></head>
+ <body><h1>文鼎餐費明細${onlyName?"（"+onlyName+"）":"（全部）"}　${today()}</h1>${body}
+ <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+ w.document.close();
 }
 function downloadOne(name){
  const person=data.people.find(p=>p.name===name)||{group:""};
