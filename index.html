@@ -114,7 +114,7 @@ function renderWeekly(){
   h+=`<div onclick="selectedDate='${ds}';render()" style="padding:7px 6px;border-bottom:1px solid #eee;cursor:pointer;${sel?"background:#dbeafe;border-radius:8px;font-weight:700;":""}"><b>${d.getMonth()+1}/${d.getDate()}(週${days[i]})</b>（${names.length}份）：${names.join("、")||"無"}${ds===today()?"（今天）":""}</div>`;}
  document.getElementById("weekly").innerHTML=h;
 }
-let weeklyOpenGroups={};
+let weeklyOpenGroups={}; let balOpenGroups={}; let balOpenPeople={};
 function renderWeeklySetup(){
  const days=["一","二","三","四","五","六"];
  data.weekly=data.weekly||{};
@@ -162,11 +162,21 @@ function render(){renderWeekly();renderWeeklySetup();
  const selEl=document.getElementById("sel"); const selVal=selEl.value;
  selEl.innerHTML=data.people.map(p=>`<option>${p.name}</option>`).join("");
  if(selVal)selEl.value=selVal;
- document.getElementById("balances").innerHTML=GROUPS.map(g=>`<b>${g}</b>`+people(g).map(p=>{
-  const bal=data.balances[p.name]||0;
-  const hist=data.history.filter(h=>h.name===p.name).slice(-3).map(h=>`${h.date} ${h.type} $${h.amt}`).join("｜");
-  return `<div style="font-size:13px;padding:4px 0;border-bottom:1px solid #eee;">${p.name}：${data.balances[p.name]===undefined?"未入餐費":`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>`}${g!=="老師"&&data.balances[p.name]!==undefined&&bal<200?``:""} <button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button><br><span class="small">${hist||"無紀錄"}</span></div>`;
- }).join("")).join("");
+ document.getElementById("balances").innerHTML="<h3>💰 餐費明細</h3>"+GROUPS.map(g=>{
+  const list=people(g); if(!list.length)return "";
+  const low=list.filter(p=>data.balances[p.name]!==undefined&&data.balances[p.name]<200).length;
+  return `<details ${balOpenGroups[g]?"open":""} ontoggle="balOpenGroups['${g}']=this.open" style="border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin:6px 0;"><summary style="font-weight:700;cursor:pointer;">${g}（${list.length}人${low?"，不足200："+low+"人":""}）</summary>`+
+  list.map(p=>{
+   const bal=data.balances[p.name]; const hist=data.history.filter(h=>h.name===p.name);
+   let run=0; const rows=hist.map(h=>{run+=h.amt;return `<tr><td style="padding:4px 6px;">${h.date.slice(5).replace("-","/")}</td><td style="padding:4px 6px;">${h.type}</td><td style="padding:4px 6px;text-align:right;color:${h.amt>=0?"#16a34a":"#dc2626"};font-weight:700;">${h.amt>=0?"+":""}$${h.amt}</td><td style="padding:4px 6px;text-align:right;">$${run}</td></tr>`;}).reverse().join("");
+   const topup=hist.filter(h=>h.amt>0).reduce((a,h)=>a+h.amt,0), spent=-hist.filter(h=>h.amt<0).reduce((a,h)=>a+h.amt,0);
+   const status=bal===undefined?'<span class="small">未入餐費</span>':`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️":""}`;
+   return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}</span></summary>
+   <div class="small" style="margin:6px 0;">累計儲值 $${topup}｜累計扣款 $${spent}｜共 ${hist.length} 筆</div>
+   ${hist.length?`<table style="width:100%;border-collapse:collapse;font-size:13px;"><tr style="background:#f8fafc;color:#64748b;"><th style="text-align:left;padding:4px 6px;">日期</th><th style="text-align:left;padding:4px 6px;">項目</th><th style="text-align:right;padding:4px 6px;">金額</th><th style="text-align:right;padding:4px 6px;">結餘</th></tr>${rows}</table>`:'<div class="small">尚無餐費紀錄</div>'}
+   <div style="margin-top:6px;"><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
+  }).join("")+"</details>";
+ }).join("");
 }
 function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 訂餐 $'+(pr||data.price)+'？'))return; if(!data.orders[t])data.orders[t]={};
  data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};
