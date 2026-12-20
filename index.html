@@ -31,7 +31,7 @@ details summary{list-style:none}
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
 <div id="pickup"></div><h3 style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;">➕ 臨時加退訂</h3><div class="tabs" id="groupTabs"></div>
-<div id="list"></div></div>
+<div id="list"></div><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
 
 <div class="card"><b>餐費財務</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
 <div id="teacher" style="display:none;">
@@ -50,7 +50,7 @@ details summary{list-style:none}
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
-<div id="weeklySetup"></div><div id="balances" style="margin-top:10px;"></div></div></div>
+<div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
 let group="國二";
