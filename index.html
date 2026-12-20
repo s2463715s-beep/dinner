@@ -48,7 +48,7 @@ details summary{list-style:none}
 
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
-<button class="ghost" onclick="downloadCsv()">⬇ CSV 備份</button>
+<button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button>
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
@@ -359,10 +359,31 @@ async function notifyOne(name,bal){
 function copyLow(){const low=data.people.filter(p=>(data.balances[p.name]||0)<200);
  const text=low.length?low.map(p=>`家長您好，${p.name} 餐費餘額 $${data.balances[p.name]||0}，已低於200元，請協助儲值，謝謝！`).join("\n"):"目前沒有低於200元的學生";
  navigator.clipboard.writeText(text).then(()=>alert("已複製通知文字，可貼到 LINE 給家長"));}
-function downloadCsv(){const rows=[["日期","姓名","項目","金額"]];
- data.history.forEach(h=>rows.push([h.date,h.name,h.type,h.amt]));
- const csv="\ufeff"+rows.map(r=>r.join(",")).join("\n");
+function downloadCsv(){
+ const esc=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+ const rows=[["年級","姓名","日期","項目","金額","當時餘額"]];
+ const sorted=[...data.people].sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)||a.name.localeCompare(b.name,"zh-Hant"));
+ sorted.forEach(person=>{
+  const daily={};
+  (data.history||[]).filter(h=>h.name===person.name).forEach(h=>{
+   const type=/領餐扣款|取消已領退費|餐價修正/.test(h.type)?"領餐扣款":h.type;
+   const key=h.date+"|"+type;daily[key]=(daily[key]||0)+Number(h.amt);
+  });
+  const keys=Object.keys(daily).filter(k=>daily[k]!==0).sort();
+  if(!keys.length){rows.push([person.group,person.name,"","尚未入餐費","",data.balances[person.name]??""]);return;}
+  let run=0;
+  keys.forEach(k=>{const parts=k.split("|");run+=daily[k];
+   rows.push([person.group,person.name,parts[0],parts[1],daily[k],run]);});
+  rows.push([person.group,person.name,"","目前餘額","",data.balances[person.name]??run]);
+ });
+ const csv="\ufeff"+rows.map(r=>r.map(esc).join(",")).join("\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
- a.download="餐費紀錄_"+today()+".csv";a.click();}
+ a.download="餐費明細備份_"+today()+".csv";a.click();
+}
+function downloadJson(){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+ a.download="晚餐系統完整備份_"+today()+".json";a.click();
+}
 render();loadCloud();setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
