@@ -48,7 +48,7 @@ details summary{list-style:none}
 
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
-<button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button>
+<button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button><button class="ghost" onclick="document.getElementById('importFile').click()">⬆ 匯入還原</button><input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(this)">
 <button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
@@ -318,6 +318,36 @@ function changePrice(n){const t=curDate();const o=(data.orders[t]||{})[n];if(!o)
  if(o.picked){const diff=pr-old;if(!confirm('已領餐改價：餘額將'+(diff>0?'再扣 $'+diff:'退回 $'+(-diff))+'，確定？'))return;data.balances[n]=(data.balances[n]||0)-diff;data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+pr+"）",amt:-diff});}
  o.price=pr;save();render();}
 
+
+function importJson(input){
+ const f=input.files[0];if(!f)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const d=JSON.parse(reader.result);
+   if(!d.people||!d.balances||!d.history)throw new Error("格式不對");
+   if(!confirm("確定用備份還原？目前資料會被備份取代（名單 "+d.people.length+" 人）。"))return;
+   data=d;save();render();alert("✅ 還原完成，正在同步到雲端");
+  }catch(e){alert("匯入失敗：這不是正確的備份檔");}
+  input.value="";
+ };
+ reader.readAsText(f);
+}
+async function autoBackup(){
+ try{
+  const token=localStorage.getItem("dinnerSyncToken");if(!token)return;
+  const key="dinnerBackup_"+today();
+  if(localStorage.getItem(key))return;
+  const path="backups/data-"+today()+".json";
+  const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
+  const g=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/"+path,{headers:h});
+  if(g.ok){localStorage.setItem(key,"1");return;}
+  const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/"+path,
+   {method:"PUT",headers:h,body:JSON.stringify({message:"每日自動備份 "+today(),
+    content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))})});
+  if(r.ok)localStorage.setItem(key,"1");
+ }catch(e){}
+}
 function downloadOne(name){
  const person=data.people.find(p=>p.name===name)||{group:""};
  const daily={};
@@ -405,5 +435,5 @@ function downloadJson(){
  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
  a.download="晚餐系統完整備份_"+today()+".json";a.click();
 }
-render();loadCloud();setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
+render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
