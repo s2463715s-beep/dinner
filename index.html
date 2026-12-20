@@ -49,7 +49,7 @@ details summary{list-style:none}
 
 <button onclick="notifyLow()">📣 一鍵通知不足額家長</button>
 <button class="ghost" onclick="downloadCsv()">⬇ 明細備份下載</button><button class="ghost" onclick="downloadPdf()">⬇ PDF下載</button><button class="ghost" onclick="downloadJson()">⬇ 完整備份(JSON)</button><button class="ghost" onclick="document.getElementById('importFile').click()">⬆ 匯入還原</button><input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJson(this)">
-<button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
+<button class="ghost" onclick="changePassword()">🔑 修改密碼</button><button class="ghost" onclick="setupSync()">☁️ 設定雲端同步</button><button class="ghost" onclick="unlockSync()">🔓 開啟同步</button></div>
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
@@ -413,7 +413,7 @@ async function deletePerson(n){
  const pwd=prompt('請輸入導師密碼確認刪除：');if(!pwd)return;
  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pwd));
  const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
- if(hex!==TEACHER_HASH){alert("密碼錯誤，未刪除");return;}
+ if(hex!==teacherHash()){alert("密碼錯誤，未刪除");return;}
  data.people=data.people.filter(p=>p.name!==n);save();render();
 }
 function addStudents(){const g=document.getElementById("addGroup").value;
@@ -435,12 +435,26 @@ function setPrice(includePicked){const a=Number(document.getElementById("price")
  targets.forEach(n=>{const o=orders[n];const old=o.price||dayPrice(t);if(o.picked&&old!==a){data.balances[n]=(data.balances[n]||0)-(a-old);data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+a+"）",amt:-(a-old)});}o.price=a;});
  save();render();alert(t+' 餐價已改為 $'+a+'，共套用 '+targets.length+' 人');}
 const TEACHER_HASH="03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
+function teacherHash(){return data.teacherHash||TEACHER_HASH;}
+
+async function hashPwd(pwd){
+ const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pwd));
+ return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function changePassword(){
+ const old=prompt("請輸入目前密碼：");if(!old)return;
+ if(await hashPwd(old)!==teacherHash()){alert("目前密碼錯誤");return;}
+ const np=prompt("請輸入新密碼：");if(!np)return;
+ const np2=prompt("再輸入一次新密碼：");
+ if(np!==np2){alert("兩次新密碼不一致，未修改");return;}
+ data.teacherHash=await hashPwd(np);save();alert("✅ 密碼已修改並同步雲端");
+}
 async function toggleTeacher(){const el=document.getElementById("teacher");
  if(el.style.display==="none"){
   const pwd=prompt("請輸入導師密碼："); if(!pwd)return;
   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pwd));
   const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
-  if(hex!==TEACHER_HASH){alert("密碼錯誤");return;}
+  if(hex!==teacherHash()){alert("密碼錯誤");return;}
  }
  el.style.display=el.style.display==="none"?"block":"none";
  document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
