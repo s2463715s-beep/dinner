@@ -298,7 +298,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
     daily[key].amt+=h.amt;
    });
    const clean=Object.values(daily).filter(x=>x.amt!==0).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.order-b.order);
-   let run=0; const rows=clean.map(h=>{run+=h.amt;return `<tr><td style="padding:4px 6px;">${h.date.slice(5).replace("-","/")}</td><td style="padding:4px 6px;">${h.type}</td><td style="padding:4px 6px;text-align:right;color:${h.amt>=0?"#16a34a":"#dc2626"};font-weight:700;">${h.amt>=0?"+":""}$${h.amt}</td><td style="padding:4px 6px;text-align:right;">$${run}</td></tr>`;}).reverse().join("");
+   let run=0; const rows=clean.map(h=>{run+=h.amt;return `<tr><td style="padding:4px 6px;">${h.date.slice(5).replace("-","/")}</td><td style="padding:4px 6px;">${h.type}</td><td style="padding:4px 6px;text-align:right;color:${h.amt>=0?"#16a34a":"#dc2626"};font-weight:700;">${h.amt>=0?"+":""}$${h.amt}</td><td style="padding:4px 6px;text-align:right;">$${run} <button class="ghost" style="padding:1px 6px;font-size:11px;" onclick="editHistory('${p.name}','${h.date}','${h.type}',${h.amt})">✏️</button></td></tr>`;}).reverse().join("");
    const topup=clean.filter(h=>h.type==="儲值").reduce((a,h)=>a+h.amt,0), spent=-clean.filter(h=>h.type==="領餐扣款").reduce((a,h)=>a+h.amt,0);
    const status=bal===undefined?'<span class="small">未入餐費</span>':`結餘 <b class="${bal<200?"warn":"ok"}">$${bal}</b>${bal<200?" ⚠️":""}`;
    return `<details ${balOpenPeople[p.name]?"open":""} ontoggle="balOpenPeople['${p.name}']=this.open" style="border-bottom:1px solid #eef2f7;padding:6px 0;"><summary style="cursor:pointer;display:flex;justify-content:space-between;"><span>${p.name}</span><span>${status}${bal!==undefined&&bal<200&&g!=="老師"?` <button onclick="event.preventDefault();notifyOne('${p.name}',${bal})">📣通知家長</button>`:""}</span></summary>
@@ -307,6 +307,22 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
    <div style="margin-top:6px;display:flex;gap:6px;"><button onclick="downloadOne('${p.name}')">⬇ 下載明細</button><button class="ghost" onclick="downloadPdf('${p.name}')">⬇ PDF</button><button class="ghost" onclick="deletePerson('${p.name}')">刪除名單</button></div></details>`;
   }).join("")+"</details>";
  }).join("");
+}
+
+async function editHistory(name,date,type,amt){
+ const pwd=prompt(name+' '+date+' '+type+' $'+amt+'\n請輸入導師密碼修改：');if(!pwd)return;
+ if(await hashPwd(pwd)!==teacherHash()){alert('密碼錯誤');return;}
+ const nd=prompt('日期（YYYY-MM-DD）：',date);if(!nd)return;
+ const na=Number(prompt('金額（正=儲值，負=扣款，0=刪除這筆）：',amt));if(isNaN(na))return;
+ const meal=/領餐扣款|取消已領退費|餐價修正/.test(type);
+ let removed=0;
+ data.history=data.history.filter(h=>{
+   const hm=/領餐扣款|取消已領退費|餐價修正/.test(h.type);
+   if(h.name===name&&h.date===date&&(meal?hm:h.type===type)){removed+=h.amt;return false;}
+   return true;});
+ data.balances[name]=(data.balances[name]||0)-removed+na;
+ if(na!==0)data.history.push({date:nd,name,type,amt:na});
+ save();render();alert('已修正，'+name+' 結餘 $'+data.balances[name]);
 }
 function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 訂餐 $'+(pr||data.price)+'？'))return; if(!data.orders[t])data.orders[t]={};
  data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};
