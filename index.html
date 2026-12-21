@@ -312,8 +312,8 @@ function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '
  data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};
  save();render();}
 function orderManual(n){const pr=Number(prompt(n+' 餐價：'));if(pr>0)order(n,pr);}
-function unpick(n){const t=curDate();if(!confirm(t+' '+n+' 取消已領並退費？'))return;const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
-function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; o.picked=true;
+async function unpick(n){const t=curDate();const pwd=prompt(t+' '+n+' 取消已領並退費，請輸入導師密碼：');if(!pwd)return;if(await hashPwd(pwd)!==teacherHash()){alert('密碼錯誤，未取消');return;}const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
+function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; if(!(o.price||dayPrice(t))){alert('尚未設定餐價，請先設定當日餐價再領餐');return;} o.picked=true;
  const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
  save();render();}
@@ -438,7 +438,7 @@ function addStudents(){const g=document.getElementById("addGroup").value;
  document.getElementById("bulk").value=""; save();render();}
 function topup(){const n=document.getElementById("sel").value; const a=Number(document.getElementById("amt").value)||0;
  if(!n||a===0){alert("請選學生並輸入儲值金額（修正可輸入負數）");return;}
- data.balances[n]=(data.balances[n]||0)+a;
+ if(!confirm(n+' '+(a>0?'儲值':'修正')+' $'+a+'，入帳後餘額 $'+((data.balances[n]||0)+a)+'，確定？'))return;data.balances[n]=(data.balances[n]||0)+a;
  data.history.push({date:today(),name:n,type:a>0?"儲值":"餐費修正",amt:a});
  save();render();alert(n+" 儲值 $"+a+"，結餘 $"+data.balances[n]);}
 function setPriceOne(n,pr){const t=curDate();const o=(data.orders[t]||{})[n];if(!o||!pr)return;const old=o.price||dayPrice(t);if(pr===old)return;
@@ -448,7 +448,7 @@ function setPrice(includePicked){const a=Number(document.getElementById("price")
  const t=curDate();const orders=data.orders[t]||{};const targets=Object.keys(orders).filter(n=>orders[n].ordered&&(!orders[n].picked||includePicked));
  if(!confirm(t+' 餐價改為 $'+a+'，套用到 '+targets.length+' 人'+(includePicked?'（含已領，自動補退差額）':'（未領餐）')+'？'))return;
  data.dayPrices=data.dayPrices||{};data.dayPrices[t]=a;if(t===today())data.price=a;
- targets.forEach(n=>{const o=orders[n];const old=o.price||dayPrice(t);if(o.picked&&old!==a){data.balances[n]=(data.balances[n]||0)-(a-old);data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+a+"）",amt:-(a-old)});}o.price=a;});
+ targets.forEach(n=>{const o=orders[n];const old=o.price||0;if(o.picked&&old!==a){data.balances[n]=(data.balances[n]||0)-(a-old);data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+a+"）",amt:-(a-old)});}o.price=a;});
  save();render();alert(t+' 餐價已改為 $'+a+'，共套用 '+targets.length+' 人');}
 const TEACHER_HASH="03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
 function teacherHash(){return data.teacherHash||TEACHER_HASH;}
