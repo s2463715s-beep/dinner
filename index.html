@@ -61,7 +61,7 @@ function today(){const d=new Date(new Date().toLocaleString("en-US",{timeZone:"A
 function fmtDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function parseDate(ds){const[a,b,c]=ds.split("-").map(Number);return new Date(a,b-1,c);}
 function curDate(){return selectedDate||today();}
-function dayPrice(t){return (data.dayPrices&&data.dayPrices[t])||data.price;}
+function dayPrice(t){return (data.dayPrices&&data.dayPrices[t])||0;}
 async function loadCloud(){
  try{
   const token=localStorage.getItem("dinnerSyncToken");
