@@ -74,15 +74,15 @@ async function loadCloud(){
    const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
    if(r.ok)d=await r.json();
   }
-  if(d&&d.people&&(d.updatedAt||0)>=(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;saveLocal();render();
-   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}
+  if(d&&d.people&&(d.updatedAt||0)>(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;saveLocal();render();
+   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});}
  }catch(e){}
 }
 let saveTimer=null; let localEditedAt=0;
 function save(){localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
 async function pushCloud(retry){
  retry=retry||0;
- const token=localStorage.getItem("dinnerSyncToken"); if(!token)return;
+ const token=localStorage.getItem("dinnerSyncToken"); if(!token){document.getElementById("syncTag").textContent="⚠️ 尚未開啟同步，資料只存在這台裝置";return;}
  try{
   const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
   let sha=null;
@@ -91,7 +91,7 @@ async function pushCloud(retry){
   const body={message:"晚餐資料同步",content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))};
   if(sha)body.sha=sha;
   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
-  if(r.ok){document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW");}
+  if(r.ok){document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});}
   else if(retry<3){setTimeout(()=>pushCloud(retry+1),800*(retry+1));}
   else{document.getElementById("syncTag").textContent="☁️ 同步失敗("+r.status+")，資料已存在本機";}
  }catch(e){
@@ -165,7 +165,7 @@ function renderWeekly(){
  let h=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><h3 style="margin:0;">📅 訂餐總名冊</h3><span style="white-space:nowrap;"><button class="ghost" onclick="weekOffset--;render()">◀</button> <button class="ghost" onclick="weekOffset=0;selectedDate=today();render()">本週</button> <button class="ghost" onclick="weekOffset++;render()">▶</button></span></div>`;
  h+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0;">';
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=fmtDate(d);
-  const n=Object.keys(data.orders[ds]||{}).filter(x=>data.orders[ds][x].ordered).length;
+  const n=data.people.filter(p=>data.orders[ds]&&data.orders[ds][p.name]&&data.orders[ds][p.name].ordered).length;
   const sel=ds===curDate();
   h+=`<div onclick="selectedDate='${ds}';render()" style="text-align:center;padding:10px 2px;border-radius:14px;cursor:pointer;border:1.5px solid ${sel?"#2563eb":"#dbeafe"};background:${sel?"#2563eb":"#f8fbff"};color:${sel?"#fff":"#0f172a"};">
    <div style="font-size:12px;opacity:.85;">週${days[i]}${ds===today()?"・今":""}</div>
@@ -202,11 +202,15 @@ function toggleWeekly(n,d,on){data.weekly=data.weekly||{};data.weekly[n]=data.we
  else if(data.orders[ds][n]&&!data.orders[ds][n].picked){data.orders[ds][n]={ordered:false,picked:false,cancelled:true};}
  save();render();}
 function applyWeekly(){
- const now=new Date();const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ const now=parseDate(today());const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
+ let added=0,restored=0,kept=0;
  for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=fmtDate(d);
   data.orders[ds]=data.orders[ds]||{};
-  data.people.forEach(p=>{if((data.weekly[p.name]||[]).includes(i+1)&&!data.orders[ds][p.name]){data.orders[ds][p.name]={ordered:true,picked:false};}});}
- save();render();alert("已套用本週固定訂餐");
+  data.people.forEach(p=>{if(!(data.weekly[p.name]||[]).includes(i+1))return;const o=data.orders[ds][p.name];
+   if(!o){data.orders[ds][p.name]={ordered:true,picked:false,price:dayPrice(ds)};added++;}
+   else if(!o.ordered&&!o.picked){data.orders[ds][p.name]={ordered:true,picked:false,price:o.price||dayPrice(ds)};restored++;}
+   else kept++;});}
+ save();render();alert("已套用本週固定訂餐：新增 "+added+" 份、恢復已取消 "+restored+" 份、原本已有 "+kept+" 份");
 }
 function setShop(ds,v){data.shops=data.shops||{};data.shops[ds]=v.trim();save();}
 function renderPickup(t,orders){
@@ -259,8 +263,8 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
  const orders=data.orders[t]||{};
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
  const picked=all.filter(p=>orders[p.name].picked);
- const totalAmt=Object.values(orders).filter(o=>o.ordered).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
- const pickedAmt=Object.values(orders).filter(o=>o.ordered&&o.picked).reduce((a,o)=>a+(o.price||dayPrice(t)),0);
+ const totalAmt=all.reduce((a,p)=>a+(orders[p.name].price||dayPrice(t)),0);
+ const pickedAmt=picked.reduce((a,p)=>a+(orders[p.name].price||dayPrice(t)),0);
  document.getElementById("summary").innerHTML=
   `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;">
    ${[["訂餐",all.length+"份"],["已領",picked.length],["未領",all.length-picked.length],["餐價","$"+dayPrice(t)]].map(x=>`<div style="background:#fff;border-radius:12px;padding:10px 2px;"><div style="font-size:12px;color:#64748b;">${x[0]}</div><div style="font-size:20px;font-weight:800;">${x[1]}</div></div>`).join("")}
@@ -274,7 +278,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
  document.getElementById("list").innerHTML=list.length?list.map(p=>{
   const o=orders[p.name]||{}; const bal=data.balances[p.name]||0;
   let btns="";
-  if(!o.ordered){let opts='';for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===data.price?'selected':''}>$${pr}</option>`;btns=`<select id="pr_${p.name}">${opts}</select><button onclick="order('${p.name}',Number(document.getElementById('pr_${p.name}').value))">訂餐</button><button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;}
+  if(!o.ordered){let opts='';const def=dayPrice(t)||data.price;for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===def?'selected':''}>$${pr}</option>`;if(def&&(def%10!==0||def<60||def>150))opts+=`<option value="${def}" selected>$${def}</option>`;btns=`<select id="pr_${p.name}">${opts}</select><button onclick="order('${p.name}',Number(document.getElementById('pr_${p.name}').value))">訂餐</button><button class="ghost" onclick="orderManual('${p.name}')">手動</button>`;}
   else{let opts='';const cur=o.price||dayPrice(t);for(let pr=60;pr<=150;pr+=10)opts+=`<option value="${pr}" ${pr===cur?'selected':''}>$${pr}</option>`;if(cur%10!==0||cur<60||cur>150)opts+=`<option value="${cur}" selected>$${cur}</option>`;
    const priceSel=`<select onchange="setPriceOne('${p.name}',Number(this.value))">${opts}</select><button class="ghost" onclick="changePrice('${p.name}')">手動</button>`;
    btns=o.picked?`${priceSel}<button class="done" disabled>✅已領</button><button class="ghost" onclick="unpick('${p.name}')">取消已領</button>`
@@ -312,7 +316,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
 async function editHistory(name,date,type,amt){
  const pwd=prompt(name+' '+date+' '+type+' $'+amt+'\n請輸入導師密碼修改：');if(!pwd)return;
  if(await hashPwd(pwd)!==teacherHash()){alert('密碼錯誤');return;}
- const nd=prompt('日期（YYYY-MM-DD）：',date);if(!nd)return;
+ const nd=(prompt('日期（YYYY-MM-DD）：',date)||'').trim();if(!nd)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(nd)||fmtDate(parseDate(nd))!==nd){alert('日期格式不對，請填 YYYY-MM-DD，例如 2026-12-20，未修改');return;}
  const na=Number(prompt('金額（正=儲值，負=扣款，0=刪除這筆）：',amt));if(isNaN(na))return;
  const meal=/領餐扣款|取消已領退費|餐價修正/.test(type);
  let removed=0;
@@ -461,7 +465,7 @@ function setPriceOne(n,pr){const t=curDate();const o=(data.orders[t]||{})[n];if(
  if(o.picked){const diff=pr-old;if(!confirm(t+' '+n+' 已領餐改價 $'+old+'→$'+pr+'，餘額將'+(diff>0?'再扣 $'+diff:'退回 $'+(-diff))+'，確定？')){render();return;}data.balances[n]=(data.balances[n]||0)-diff;data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+pr+"）",amt:-diff});}
  o.price=pr;save();render();}
 function setPrice(includePicked){const a=Number(document.getElementById("price").value)||0; if(a<=0){alert("請先選或輸入餐價");return;}
- const t=curDate();const orders=data.orders[t]||{};const targets=Object.keys(orders).filter(n=>orders[n].ordered&&(!orders[n].picked||includePicked));
+ const t=curDate();const orders=data.orders[t]||{};const alive=new Set(data.people.map(p=>p.name));const targets=Object.keys(orders).filter(n=>alive.has(n)&&orders[n].ordered&&(!orders[n].picked||includePicked));
  if(!confirm(t+' 餐價改為 $'+a+'，套用到 '+targets.length+' 人'+(includePicked?'（含已領，自動補退差額）':'（未領餐）')+'？'))return;
  data.dayPrices=data.dayPrices||{};data.dayPrices[t]=a;if(t===today())data.price=a;
  targets.forEach(n=>{const o=orders[n];const old=o.price||0;if(o.picked&&old!==a){data.balances[n]=(data.balances[n]||0)-(a-old);data.history.push({date:t,name:n,type:"餐價修正（"+old+"→"+a+"）",amt:-(a-old)});}o.price=a;});
