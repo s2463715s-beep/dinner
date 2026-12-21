@@ -317,8 +317,9 @@ function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.pic
  const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
  save();render();}
-function cancelOrder(n){const t=curDate();
- if(!confirm(t+' '+n+' 取消訂餐？（未領餐不扣款、不退費）'))return;
+async function cancelOrder(n){const t=curDate();
+ const pwd=prompt(t+' '+n+' 取消訂餐，請輸入導師密碼確認：');if(!pwd)return;
+ if(await hashPwd(pwd)!==teacherHash()){alert("密碼錯誤，未取消");return;}
  data.orders[t][n]={ordered:false,picked:false,cancelled:true};
  save();render();}
 function transfer(n){const t=today();
