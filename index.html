@@ -229,9 +229,9 @@ function renderPickup(t,orders){
 }
 
 function renderFinanceStats(){
- const totalBal=Object.values(data.balances||{}).reduce((a,b)=>a+Number(b||0),0);
+ const alive=new Set(data.people.map(p=>p.name));const totalBal=data.people.reduce((a,p)=>a+Number((data.balances||{})[p.name]||0),0);
  const daily={};
- (data.history||[]).forEach(h=>{
+ (data.history||[]).filter(h=>alive.has(h.name)).forEach(h=>{
   const meal=/領餐扣款|取消已領退費|餐價修正/.test(h.type);
   const key=h.date+"|"+h.name+"|"+(meal?"meal":h.type);
   daily[key]=(daily[key]||0)+Number(h.amt);
