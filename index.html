@@ -30,8 +30,8 @@ details summary{list-style:none}
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
-<div id="pickup"></div><h3 style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;">➕ 臨時加退訂</h3><div class="tabs" id="groupTabs"></div>
-<div id="list"></div><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
+<div id="pickup"></div><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
+<div id="list"></div></details><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
 
 <div class="card"><b>餐費財務</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
 <div id="teacher" style="display:none;">
