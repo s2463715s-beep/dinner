@@ -53,7 +53,7 @@ details summary{list-style:none}
 <div id="financeStats" style="margin-top:10px;"></div><div id="balances" style="margin-top:10px;"></div></div></div>
 <script>
 const GROUPS=["國一","國二","國三","老師"];
-let group="國二";
+let group="國二"; let teacherUnlocked=false;
 let selectedDate=null; let weekOffset=0;
 let data=JSON.parse(localStorage.getItem("dinnerData2")||'{"price":80,"people":[],"balances":{},"orders":{},"history":[]}');
 function saveLocal(){localStorage.setItem("dinnerData2",JSON.stringify(data));}
@@ -224,7 +224,7 @@ function renderPickup(t,orders){
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
  const row=p=>{const o=orders[p.name];return o.picked
   ?`<button class="done" style="padding:16px 4px;font-size:17px;border-radius:14px;" onclick="unpick('${p.name}')">✅ ${p.name}</button>`
-  :`<span style="position:relative;display:block;"><button style="width:100%;padding:16px 4px;font-size:17px;border-radius:18px;" onclick="pick('${p.name}')">${p.name}</button><button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button></span>`;};
+  :`<span style="position:relative;display:block;"><button style="width:100%;padding:16px 4px;font-size:17px;border-radius:18px;" onclick="pick('${p.name}')">${p.name}</button>${teacherUnlocked?`<button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button>`:""}</span>`;};
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
   +(unpicked.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;">`+unpicked.slice().sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)).map(row).join("")+"</div>"
@@ -493,7 +493,8 @@ async function toggleTeacher(){const el=document.getElementById("teacher");
   if(hex!==teacherHash()){alert("密碼錯誤");return;}
  }
  el.style.display=el.style.display==="none"?"block":"none";
- document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";}
+ teacherUnlocked=el.style.display!=="none";
+ document.getElementById("tBtn").textContent=el.style.display==="none"?"顯示":"隱藏";render();}
 async function notifyLow(){
  const low=data.people.filter(p=>p.group!=="老師"&&data.balances[p.name]!==undefined&&data.balances[p.name]<200);
  if(!low.length){alert("目前沒有不足額的學生");return;}
