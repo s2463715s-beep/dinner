@@ -29,6 +29,10 @@ details summary{list-style:none}
 <h1>🍱 文鼎晚餐訂餐系統</h1>
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
+<details id="billingBox" ontoggle="billingOpen=this.open" style="margin:10px 0;border:1.5px solid #dbeafe;background:#f8fbff;border-radius:14px;padding:10px 12px;"><summary style="font-size:16px;font-weight:700;cursor:pointer;">📥 每日計費下載 <span style="color:#6b7280;font-size:13px;font-weight:400;">（記帳老師用，點開下載）</span></summary>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><input type="date" id="billingDate" onchange="billingDate=this.value;renderBilling()" style="flex:1;min-width:150px;"><span id="billingPreview" style="font-weight:700;"></span></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button onclick="downloadBilling('xlsx')">⬇ 下載 Excel</button><button class="ghost" onclick="downloadBilling('csv')">⬇ 下載 CSV</button></div>
+<div class="small" style="margin-top:8px;">只列當天已領餐（已扣款）的人，未領／退訂不列；金額為實際扣款淨額。檔名：晚餐計費-日期。</div></details>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
 <div id="pickup"></div><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
 <div id="list"></div></details><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
@@ -258,7 +262,7 @@ function renderFinanceStats(){
    <details ${window._dailyOpen?"open":""} ontoggle="window._dailyOpen=this.open" style="margin-top:10px;"><summary style="font-weight:700;cursor:pointer;">📆 每日支出紀錄（近30天）</summary>
    <div style="margin-top:6px;">${rows||"尚無紀錄"}</div></details>`;
 }
-function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();
+function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();renderBilling();
  const t=curDate(); document.getElementById("dateTag").textContent=(t===today()?"今日 ":"編輯日期 ")+t;
  const orders=data.orders[t]||{};
  const all=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered);
@@ -534,6 +538,69 @@ function downloadJson(){
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
  a.download="晚餐系統完整備份_"+today()+".json";a.click();
+}
+
+let billingDate=null; let billingOpen=false;
+function billingRows(ds){
+ const orders=data.orders[ds]||{};
+ const groupOf={}; data.people.forEach(p=>groupOf[p.name]=p.group);
+ const net={};
+ (data.history||[]).forEach(h=>{
+  if(h.date===ds&&/領餐扣款|取消已領退費|餐價修正/.test(h.type))net[h.name]=(net[h.name]||0)+Number(h.amt);
+ });
+ return Object.keys(orders)
+  .filter(n=>orders[n]&&orders[n].ordered&&orders[n].picked)
+  .map(n=>{
+   const amt=net[n]<0?-net[n]:(orders[n].price||dayPrice(ds)||0);
+   return {date:ds,group:groupOf[n]||"未在名單",name:n,item:"晚餐",amt:amt};
+  })
+  .filter(r=>r.amt>0)
+  .sort((a,b)=>{
+   const ga=GROUPS.indexOf(a.group),gb=GROUPS.indexOf(b.group);
+   return (ga<0?99:ga)-(gb<0?99:gb)||a.name.localeCompare(b.name,"zh-Hant");
+  });
+}
+function renderBilling(){
+ const box=document.getElementById("billingBox"); if(!box)return;
+ box.open=billingOpen;
+ const inp=document.getElementById("billingDate");
+ if(!billingDate)billingDate=today();
+ if(document.activeElement!==inp)inp.value=billingDate;
+ const rows=billingRows(billingDate);
+ const total=rows.reduce((a,r)=>a+r.amt,0);
+ document.getElementById("billingPreview").textContent=rows.length
+  ?billingDate+" 已領 "+rows.length+" 份，總額 $"+total
+  :billingDate+" 無已領餐資料";
+}
+async function downloadBilling(kind){
+ const ds=billingDate||today();
+ const rows=billingRows(ds);
+ if(!rows.length){alert(ds+" 無已領餐資料，不下載空檔");return;}
+ const total=rows.reduce((a,r)=>a+r.amt,0);
+ const table=[["日期","年級","姓名","項目","金額"]]
+  .concat(rows.map(r=>[r.date,r.group,r.name,r.item,r.amt]))
+  .concat([["總計","","",rows.length+"份",total]]);
+ if(kind==="csv"){
+  const esc=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const csv="\ufeff"+table.map(r=>r.map(esc).join(",")).join("\r\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download="晚餐計費-"+ds+".csv";a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  return;
+ }
+ try{
+  if(!window.XLSX)await new Promise((res,rej)=>{
+   const sc=document.createElement("script");
+   sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+   sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(table);
+  ws["!cols"]=[{wch:12},{wch:10},{wch:14},{wch:10},{wch:10}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"每日計費");
+  XLSX.writeFile(wb,"晚餐計費-"+ds+".xlsx");
+ }catch(e){alert("Excel 下載失敗（網路問題），請改下載 CSV，一樣可用 Excel 開啟");}
 }
 render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
