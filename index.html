@@ -450,7 +450,7 @@ function downloadOne(name){
  a.download=name+"_餐費明細_"+today()+".csv";a.click();
 }
 async function deletePerson(n){
- if(!confirm('刪除名單 '+n+'？餐費紀錄會保留，之後可重新新增。'))return;
+ if(!confirm('刪除名單 '+n+'？刪除後每日計費下載與財務總覽都不會再列入此人；餐費紀錄保留，之後重新新增可恢復。'))return;
  const pwd=prompt('請輸入導師密碼確認刪除：');if(!pwd)return;
  const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(pwd));
  const hex=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -549,10 +549,10 @@ function billingRows(ds){
   if(h.date===ds&&/領餐扣款|取消已領退費|餐價修正/.test(h.type))net[h.name]=(net[h.name]||0)+Number(h.amt);
  });
  return Object.keys(orders)
-  .filter(n=>orders[n]&&orders[n].ordered&&orders[n].picked)
+  .filter(n=>groupOf[n]&&orders[n]&&orders[n].ordered&&orders[n].picked)
   .map(n=>{
    const amt=net[n]<0?-net[n]:(orders[n].price||dayPrice(ds)||0);
-   return {date:ds,group:groupOf[n]||"未在名單",name:n,item:"晚餐",amt:amt};
+   return {date:ds,group:groupOf[n],name:n,item:"晚餐",amt:amt};
   })
   .filter(r=>r.amt>0)
   .sort((a,b)=>{
@@ -605,4 +605,4 @@ async function downloadBilling(kind){
 render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
 
-<!-- v1797861008 -->
+<!-- v20261224-billing-alive-only -->
