@@ -34,7 +34,7 @@ details summary{list-style:none}
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button onclick="downloadBilling('xlsx')">⬇ 下載 Excel</button><button class="ghost" onclick="downloadBilling('csv')">⬇ 下載 CSV</button></div>
 <div class="small" style="margin-top:8px;">只列當天已領餐（已扣款）的人，未領／退訂不列；金額為實際扣款淨額。檔名：晚餐計費-日期。</div></details>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
-<div id="pickup"></div><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
+<div id="pickup"></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
 <div id="list"></div></details><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
 
 <div class="card"><b>餐費財務</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
@@ -66,6 +66,12 @@ function fmtDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2
 function parseDate(ds){const[a,b,c]=ds.split("-").map(Number);return new Date(a,b-1,c);}
 function curDate(){return selectedDate||today();}
 function dayPrice(t){return (data.dayPrices&&data.dayPrices[t])||0;}
+let cancelOpen=false;
+function ensureCancelLog(){if(!Array.isArray(data.cancelLog))data.cancelLog=[];return data.cancelLog;}
+function nowTimeTaipei(){return new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,hour:"2-digit",minute:"2-digit"});}
+function recordCancel(ds,n){const log=ensureCancelLog();const person=data.people.find(p=>p.name===n);const entry={date:ds,group:person?person.group:"",name:n,time:nowTimeTaipei()};const ex=log.find(x=>x.date===ds&&x.name===n);if(ex)Object.assign(ex,entry);else log.push(entry);}
+function clearCancel(ds,n){if(Array.isArray(data.cancelLog))data.cancelLog=data.cancelLog.filter(x=>!(x.date===ds&&x.name===n));}
+function renderCancelLog(){const box=document.getElementById("cancelBox");if(!box)return;box.open=cancelOpen;const ds=curDate();const orders=data.orders[ds]||{};const alive=new Set(data.people.map(p=>p.name));const rows=ensureCancelLog().filter(x=>x.date===ds&&alive.has(x.name)&&!(orders[x.name]&&orders[x.name].ordered)&&!(orders[x.name]&&orders[x.name].picked)).sort((a,b)=>(GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group))||String(a.time||"").localeCompare(String(b.time||""))||a.name.localeCompare(b.name,"zh-Hant"));document.getElementById("cancelSummary").textContent="🚫 "+(ds===today()?"今日":ds)+"取消訂餐紀錄（"+rows.length+"人）";document.getElementById("cancelList").innerHTML=rows.length?rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #fee2e2;"><span><b>${x.group}</b> ${x.name}</span><span style="color:#64748b;white-space:nowrap;">取消時間 ${x.time||""}</span></div>`).join(""):'<div class="small">尚無取消紀錄</div>';}
 async function loadCloud(){
  try{
   const token=localStorage.getItem("dinnerSyncToken");
@@ -78,12 +84,12 @@ async function loadCloud(){
    const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
    if(r.ok)d=await r.json();
   }
-  if(d&&d.people&&(d.updatedAt||0)>(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;saveLocal();render();
+  if(d&&d.people&&(d.updatedAt||0)>(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;ensureCancelLog();saveLocal();render();
    document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});}
  }catch(e){}
 }
 let saveTimer=null; let localEditedAt=0;
-function save(){localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
+function save(){ensureCancelLog();localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
 async function pushCloud(retry){
  retry=retry||0;
  const token=localStorage.getItem("dinnerSyncToken"); if(!token){document.getElementById("syncTag").textContent="⚠️ 尚未開啟同步，資料只存在這台裝置";return;}
@@ -202,7 +208,8 @@ function toggleWeekly(n,d,on){data.weekly=data.weekly||{};data.weekly[n]=data.we
  const now=parseDate(today());const mon=new Date(now);mon.setDate(now.getDate()-((now.getDay()+6)%7));
  const date=new Date(mon);date.setDate(mon.getDate()+d-1);const ds=fmtDate(date);
  data.orders[ds]=data.orders[ds]||{};
- if(on){if(!data.orders[ds][n]||!data.orders[ds][n].ordered)data.orders[ds][n]={ordered:true,picked:false,price:dayPrice(ds)};}
+ if(on){if(!data.orders[ds][n]||!data.orders[ds][n].ordered)data.orders[ds][n]={ordered:true,picked:false,price:dayPrice(ds)};clearCancel(ds,n);}
+ else if(data.orders[ds][n]&&data.orders[ds][n].ordered&&!data.orders[ds][n].picked){recordCancel(ds,n);data.orders[ds][n]={ordered:false,picked:false,cancelled:true};}
  else if(data.orders[ds][n]&&!data.orders[ds][n].picked){data.orders[ds][n]={ordered:false,picked:false,cancelled:true};}
  save();render();}
 function applyWeekly(){
@@ -211,8 +218,8 @@ function applyWeekly(){
  for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const ds=fmtDate(d);
   data.orders[ds]=data.orders[ds]||{};
   data.people.forEach(p=>{if(!(data.weekly[p.name]||[]).includes(i+1))return;const o=data.orders[ds][p.name];
-   if(!o){data.orders[ds][p.name]={ordered:true,picked:false,price:dayPrice(ds)};added++;}
-   else if(!o.ordered&&!o.picked){data.orders[ds][p.name]={ordered:true,picked:false,price:o.price||dayPrice(ds)};restored++;}
+   if(!o){data.orders[ds][p.name]={ordered:true,picked:false,price:dayPrice(ds)};clearCancel(ds,p.name);added++;}
+   else if(!o.ordered&&!o.picked){data.orders[ds][p.name]={ordered:true,picked:false,price:o.price||dayPrice(ds)};clearCancel(ds,p.name);restored++;}
    else kept++;});}
  save();render();alert("已套用本週固定訂餐：新增 "+added+" 份、恢復已取消 "+restored+" 份、原本已有 "+kept+" 份");
 }
@@ -273,7 +280,7 @@ function render(){renderWeekly();renderWeeklySetup();renderFinanceStats();render
   `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;">
    ${[["訂餐",all.length+"份"],["已領",picked.length],["未領",all.length-picked.length],["餐價","$"+dayPrice(t)]].map(x=>`<div style="background:#fff;border-radius:12px;padding:10px 2px;"><div style="font-size:12px;color:#64748b;">${x[0]}</div><div style="font-size:20px;font-weight:800;">${x[1]}</div></div>`).join("")}
    </div><div style="text-align:center;margin-top:10px;font-size:18px;">💰 當日餐費總額 <b style="color:#2563eb;font-size:22px;">$${totalAmt}</b></div>`;
- renderPickup(t,orders);
+ renderPickup(t,orders);renderCancelLog();
  document.getElementById("groupTabs").innerHTML=GROUPS.map(g=>{
   const n=people(g).filter(p=>orders[p.name]&&orders[p.name].ordered).length;
   return `<button class="${g===group?"on":"ghost"}" onclick="group='${g}';render()">${g}（${n}）</button>`;}).join("");
@@ -333,18 +340,21 @@ async function editHistory(name,date,type,amt){
  save();render();alert('已修正，'+name+' 結餘 $'+data.balances[name]);
 }
 function order(n,pr){const t=curDate(); if(t!==today()&&!confirm('補登 '+t+' '+n+' 訂餐 $'+(pr||data.price)+'？'))return; if(!data.orders[t])data.orders[t]={};
- data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};
+ data.orders[t][n]={ordered:true,picked:false,price:pr||dayPrice(t)};clearCancel(t,n);
  save();render();}
 function orderManual(n){const pr=Number(prompt(n+' 餐價：'));if(pr>0)order(n,pr);}
-async function unpick(n){const t=curDate();const pwd=prompt(t+' '+n+' 取消已領並退費，請輸入導師密碼：');if(!pwd)return;if(await hashPwd(pwd)!==teacherHash()){alert('密碼錯誤，未取消');return;}const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
+async function unpick(n){const t=curDate();const pwd=prompt(t+' '+n+' 取消已領並退費，請輸入導師密碼：');if(!pwd)return;if(await hashPwd(pwd)!==teacherHash()){alert('密碼錯誤，未取消');return;}const o=(data.orders[t]||{})[n];if(!o)return;o.picked=false;clearCancel(t,n);const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});save();render();}
 function playPickSound(){try{const ctx=playPickSound.ctx||(playPickSound.ctx=new (window.AudioContext||window.webkitAudioContext)());if(ctx.state==="suspended")ctx.resume();const now=ctx.currentTime;const master=ctx.createGain();master.gain.value=1.0;const comp=ctx.createDynamicsCompressor();master.connect(comp).connect(ctx.destination);[[1046,0],[1318,0.12],[1568,0.24]].forEach(([f,d])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(0.9,now+d);g.gain.exponentialRampToValueAtTime(0.001,now+d+0.45);o.connect(g).connect(master);o.start(now+d);o.stop(now+d+0.5);});}catch(e){}}
-function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; if(!(o.price||dayPrice(t))){alert('尚未設定餐價，請先設定當日餐價再領餐');return;} o.picked=true;
+function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; if(!(o.price||dayPrice(t))){alert('尚未設定餐價，請先設定當日餐價再領餐');return;} o.picked=true;clearCancel(t,n);
  const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
  save();render();playPickSound();}
-async function cancelOrder(n){const t=curDate();
+async function cancelOrder(n){const t=curDate();const o=(data.orders[t]||{})[n];
+ if(!o||!o.ordered)return;
+ if(o.picked){alert("已領餐不能取消訂餐，請用「取消已領」");return;}
  const pwd=prompt(t+' '+n+' 取消訂餐，請輸入導師密碼確認：');if(!pwd)return;
  if(await hashPwd(pwd)!==teacherHash()){alert("密碼錯誤，未取消");return;}
+ recordCancel(t,n);
  data.orders[t][n]={ordered:false,picked:false,cancelled:true};
  save();render();}
 function transfer(n){const t=today();
@@ -368,7 +378,7 @@ function importJson(input){
    const d=JSON.parse(reader.result);
    if(!d.people||!d.balances||!d.history)throw new Error("格式不對");
    if(!confirm("確定用備份還原？目前資料會被備份取代（名單 "+d.people.length+" 人）。"))return;
-   data=d;save();render();alert("✅ 還原完成，正在同步到雲端");
+   data=d;ensureCancelLog();save();render();alert("✅ 還原完成，正在同步到雲端");
   }catch(e){alert("匯入失敗：這不是正確的備份檔");}
   input.value="";
  };
@@ -605,4 +615,4 @@ async function downloadBilling(kind){
 render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 </script></body></html>
 
-<!-- v20261224-billing-alive-only -->
+<!-- v20261224-cancel-log -->
