@@ -30,8 +30,8 @@ details summary{list-style:none}
 <h1>🍱 文鼎晚餐訂餐系統</h1>
 <div class="card"><b id="dateTag"></b> <span class="small" id="syncTag"></span>
 <div id="weekly"></div><div id="summary" style="margin:6px 0;font-size:17px;"></div>
-<details id="billingBox" ontoggle="billingOpen=this.open" style="margin:10px 0;border:1.5px solid #dbeafe;background:#f8fbff;border-radius:14px;padding:10px 12px;"><summary style="font-size:16px;font-weight:700;cursor:pointer;">📥 每日計費下載 <span style="color:#6b7280;font-size:13px;font-weight:400;">（記帳老師用，點開下載）</span></summary>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><input type="date" id="billingDate" onchange="billingDate=this.value;renderBilling()" style="flex:1;min-width:150px;"><span id="billingPreview" style="font-weight:700;"></span></div>
+<details id="billingBox" ontoggle="billingOpen=this.open;if(this.open)refreshBilling()" style="margin:10px 0;border:1.5px solid #dbeafe;background:#f8fbff;border-radius:14px;padding:10px 12px;"><summary style="font-size:16px;font-weight:700;cursor:pointer;">📥 每日計費下載 <span style="color:#6b7280;font-size:13px;font-weight:400;">（記帳老師用，點開下載）</span></summary>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><input type="date" id="billingDate" onchange="billingDate=this.value;billingDateManual=true;renderBilling()" style="flex:1;min-width:150px;"><span id="billingPreview" style="font-weight:700;"></span></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button onclick="downloadBilling('xlsx')">⬇ 下載 Excel</button><button class="ghost" onclick="downloadBilling('csv')">⬇ 下載 CSV</button></div>
 <div class="small" style="margin-top:8px;">只列當天已領餐（已扣款）的人，未領／退訂不列；金額為實際扣款淨額。檔名：晚餐計費-日期。</div></details>
 <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;"><span id="voiceStatus" class="small" style="color:#6b7280;"></span><button class="ghost" onclick="testVoice()" style="padding:7px 12px;font-size:13px;">🔊 試播語音</button><button class="ghost" id="voiceBtn" onclick="toggleVoice()" style="padding:7px 12px;font-size:13px;">🔊 領餐語音：開</button></div>
@@ -80,27 +80,31 @@ function recordAdd(ds,n){const log=ensureAddLog();const person=data.people.find(
 function clearAdd(ds,n){if(Array.isArray(data.addLog))data.addLog=data.addLog.filter(x=>!(x.date===ds&&x.name===n));}
 function hasAdd(ds,n){return Array.isArray(data.addLog)&&data.addLog.some(x=>x.date===ds&&x.name===n);}
 function renderAddLog(){const box=document.getElementById("addBox");if(!box)return;box.open=addOpen;const ds=curDate();const orders=data.orders[ds]||{};const alive=new Set(data.people.map(p=>p.name));const rows=ensureAddLog().filter(x=>x.date===ds&&alive.has(x.name)&&orders[x.name]&&orders[x.name].ordered).sort((a,b)=>(GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group))||String(a.time||"").localeCompare(String(b.time||""))||a.name.localeCompare(b.name,"zh-Hant"));document.getElementById("addSummary").textContent="➕ "+(ds===today()?"今日":ds)+"臨時加訂紀錄（"+rows.length+"人）";document.getElementById("addList").innerHTML=rows.length?rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #d1fae5;"><span><b>${x.group}</b> ${x.name}</span><span style="color:#64748b;white-space:nowrap;">加訂時間 ${x.time||""}</span></div>`).join(""):'<div class="small">尚無臨時加訂紀錄</div>';}
-async function loadCloud(){
+async function loadCloud(force){
  try{
   const token=localStorage.getItem("dinnerSyncToken");
   let d=null;
   if(token){
-   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json?t="+Date.now(),{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github.raw+json"}});
+   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json?t="+Date.now(),{cache:"no-store",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github.raw+json"}});
    if(r.ok)d=await r.json();
   }
   if(!d){
-   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now());
+   const r=await fetch("https://raw.githubusercontent.com/s2463715s-beep/dinner/main/data.json?t="+Date.now(),{cache:"no-store"});
    if(r.ok)d=await r.json();
   }
-  if(d&&d.people&&(d.updatedAt||0)>(data.updatedAt||0)&&Date.now()-localEditedAt>3000){data=d;ensureCancelLog();ensureAddLog();saveLocal();render();
-   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});}
+  // 本機有尚未上傳的修改時不覆蓋（避免加訂/退訂被舊雲端洗掉）；force=計費下載前強制拉最新
+  if(d&&d.people&&(d.updatedAt||0)>(data.updatedAt||0)&&!pendingPush&&(force||Date.now()-localEditedAt>3000)){data=d;ensureCancelLog();ensureAddLog();saveLocal();render();
+   document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+   return true;}
  }catch(e){}
+ return false;
 }
-let saveTimer=null; let localEditedAt=0;
-function save(){ensureCancelLog();ensureAddLog();localEditedAt=Date.now();data.updatedAt=localEditedAt;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
+let saveTimer=null; let localEditedAt=0; let pendingPush=false;
+function save(){ensureCancelLog();ensureAddLog();localEditedAt=Date.now();data.updatedAt=localEditedAt;pendingPush=true;saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(pushCloud,600);}
 async function pushCloud(retry){
  retry=retry||0;
- const token=localStorage.getItem("dinnerSyncToken"); if(!token){document.getElementById("syncTag").textContent="⚠️ 尚未開啟同步，資料只存在這台裝置";return;}
+ const token=localStorage.getItem("dinnerSyncToken"); if(!token){pendingPush=false;document.getElementById("syncTag").textContent="⚠️ 尚未開啟同步，資料只存在這台裝置";return false;}
+ const pushedAt=data.updatedAt||0;
  try{
   const h={Authorization:"Bearer "+token,Accept:"application/vnd.github+json"};
   let sha=null;
@@ -109,13 +113,14 @@ async function pushCloud(retry){
   const body={message:"晚餐資料同步",content:btoa(unescape(encodeURIComponent(JSON.stringify(data))))};
   if(sha)body.sha=sha;
   const r=await fetch("https://api.github.com/repos/s2463715s-beep/dinner/contents/data.json",{method:"PUT",headers:h,body:JSON.stringify(body)});
-  if(r.ok){document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});}
+  if(r.ok){if((data.updatedAt||0)===pushedAt)pendingPush=false;document.getElementById("syncTag").textContent="☁️ 已同步 "+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});return true;}
   else if(retry<3){setTimeout(()=>pushCloud(retry+1),800*(retry+1));}
   else{document.getElementById("syncTag").textContent="☁️ 同步失敗("+r.status+")，資料已存在本機";}
  }catch(e){
   if(retry<3)setTimeout(()=>pushCloud(retry+1),800*(retry+1));
   else document.getElementById("syncTag").textContent="☁️ 同步失敗，資料已存在本機";
  }
+ return false;
 }
 
 async function fixSyncPassword(){
@@ -614,7 +619,15 @@ function downloadJson(){
  a.download="晚餐系統完整備份_"+today()+".json";a.click();
 }
 
-let billingDate=null; let billingOpen=false;
+let billingDate=null; let billingOpen=false; let billingDateManual=false;
+async function refreshBilling(){
+ // 計費下載/預覽前先確保拿到最新資料：本機待上傳先推上去，再強制拉雲端最新，避免加訂/退訂沒進 Excel
+ try{
+  if(pendingPush&&localStorage.getItem("dinnerSyncToken")){clearTimeout(saveTimer);await pushCloud();}
+  await loadCloud(true);
+ }catch(e){}
+ renderBilling();
+}
 function billingRows(ds){
  const orders=data.orders[ds]||{};
  const groupOf={}; data.people.forEach(p=>groupOf[p.name]=p.group);
@@ -638,7 +651,7 @@ function renderBilling(){
  const box=document.getElementById("billingBox"); if(!box)return;
  box.open=billingOpen;
  const inp=document.getElementById("billingDate");
- if(!billingDate)billingDate=today();
+ if(!billingDateManual)billingDate=today();
  if(document.activeElement!==inp)inp.value=billingDate;
  const rows=billingRows(billingDate);
  const total=rows.reduce((a,r)=>a+r.amt,0);
@@ -647,6 +660,7 @@ function renderBilling(){
   :billingDate+" 無已領餐資料";
 }
 async function downloadBilling(kind){
+ await refreshBilling();
  const ds=billingDate||today();
  const rows=billingRows(ds);
  if(!rows.length){alert(ds+" 無已領餐資料，不下載空檔");return;}
@@ -676,8 +690,8 @@ async function downloadBilling(kind){
   XLSX.writeFile(wb,"晚餐計費-"+ds+".xlsx");
  }catch(e){alert("Excel 下載失敗（網路問題），請改下載 CSV，一樣可用 Excel 開啟");}
 }
-render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(Date.now()-localEditedAt>10000&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
+render();loadCloud().then(()=>setTimeout(autoBackup,3000));setInterval(()=>{if(!pendingPush&&!document.querySelector("input:focus,textarea:focus,select:focus"))loadCloud();},5000);
 renderVoiceBtn();
 </script></body></html>
 
-<!-- v20261224-voicefix -->
+<!-- v20261228-billing-refresh -->
