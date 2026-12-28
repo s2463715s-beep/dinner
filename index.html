@@ -47,7 +47,7 @@ button.doneBtn{display:block;width:94%;max-width:220px;margin:0 auto;min-height:
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button onclick="downloadBilling('xlsx')">⬇ 下載 Excel</button><button class="ghost" onclick="downloadBilling('csv')">⬇ 下載 CSV</button></div>
 <div class="small" style="margin-top:8px;">只列當天已領餐的人，未領／退訂不列；正式名單金額為實際扣款淨額（付款狀態：餐費扣款），非名單臨時加訂會標「臨時加訂」與已付／未付。檔名：晚餐計費-日期。</div>
 <div id="tempUnpaid" style="margin-top:10px;"></div></details>
-<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;"><span id="voiceStatus" class="small" style="color:#6b7280;"></span><button class="ghost" onclick="testVoice()" style="padding:7px 12px;font-size:13px;">🔊 試播語音</button><button class="ghost" id="voiceBtn" onclick="toggleVoice()" style="padding:7px 12px;font-size:13px;">🔊 領餐語音：開</button></div>
+<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;"><span id="voiceStatus" class="small" style="color:#6b7280;"></span><button class="ghost" onclick="testVoice()" style="padding:7px 12px;font-size:13px;">🔊 試播語音</button><button class="ghost" id="voiceBtn" onclick="toggleVoice()" style="padding:7px 12px;font-size:13px;">🔊 領餐語音：開</button></div><div class="small" style="text-align:right;color:#94a3b8;margin:-4px 0 8px;">每台裝置要各自開語音開關；第一次先按「試播語音」確認有聲音，之後領餐就會自動播</div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
 <div id="pickup"></div><div id="undoBar"><span id="undoText"></span><button onclick="undoPick()">按錯了，取消</button></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="addBox" ontoggle="addOpen=this.open" style="margin-top:10px;border:1.5px solid #d1fae5;background:#f6fef9;border-radius:14px;padding:10px 12px;"><summary id="addSummary" style="font-size:16px;font-weight:700;cursor:pointer;">➕ 今日臨時加訂紀錄（0人）</summary><div id="addList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div style="border:1.5px solid #fde68a;background:#fffbeb;border-radius:14px;padding:12px;margin-top:12px;">
 <div style="font-weight:800;font-size:16px;">➕ 非名單臨時加訂 <span class="small" id="tempDateTag"></span></div>
@@ -469,54 +469,58 @@ async function unpick(n){const t=curDate();const pwd=prompt(t+' '+n+' 取消已�
 function playPickSound(){try{const ctx=playPickSound.ctx||(playPickSound.ctx=new (window.AudioContext||window.webkitAudioContext)());if(ctx.state==="suspended")ctx.resume();const now=ctx.currentTime;const master=ctx.createGain();master.gain.value=1.0;const comp=ctx.createDynamicsCompressor();master.connect(comp).connect(ctx.destination);[[1046,0],[1318,0.12],[1568,0.24]].forEach(([f,d])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type="triangle";o.frequency.value=f;g.gain.setValueAtTime(0.9,now+d);g.gain.exponentialRampToValueAtTime(0.001,now+d+0.45);o.connect(g).connect(master);o.start(now+d);o.stop(now+d+0.5);});}catch(e){}}
 let voiceOn=localStorage.getItem("dinnerVoiceOn")!=="0";
 let cachedVoices=[],voicePrimed=false,currentUtterance=null,voiceSeq=0;
+// 語音改播真實音檔（voice-claimed.mp3／voice-cancelled.mp3），不靠各裝置的 speechSynthesis
+// （不同裝置/瀏覽器中文語音引擎可靠性差，沒中文語音或未解鎖就只剩叮叮叮）
+const voiceFiles={"已領餐，謝謝":"voice-claimed.mp3","已取消":"voice-cancelled.mp3","語音已開啟":"voice-claimed.mp3"};
+const voiceAudios={};
+function getVoiceAudio(file){if(!voiceAudios[file]){const a=new Audio(file);a.preload="auto";a.volume=1.0;voiceAudios[file]=a;}return voiceAudios[file];}
 function setVoiceStatus(t){const el=document.getElementById("voiceStatus");if(el)el.textContent=t;}
 function loadVoices(){try{cachedVoices=(window.speechSynthesis&&speechSynthesis.getVoices())||[];}catch(e){cachedVoices=[];}return cachedVoices;}
 if(window.speechSynthesis){loadVoices();try{speechSynthesis.onvoiceschanged=loadVoices;}catch(e){}}
-function primeVoice(){ // 第一次互動時解鎖：載入 voices + iOS 需在互動中先 speak 一次
+function primeVoice(){ // 第一次互動時預載音檔 + 解鎖 AudioContext
  if(voicePrimed)return;voicePrimed=true;loadVoices();
+ try{Object.values(voiceFiles).forEach(f=>{const a=getVoiceAudio(f);a.load();});}catch(e){}
  try{const ctx=playPickSound.ctx||(playPickSound.ctx=new (window.AudioContext||window.webkitAudioContext)());if(ctx.state==="suspended")ctx.resume();}catch(e){}
- try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="zh-TW";currentUtterance=u;speechSynthesis.speak(u);}}catch(e){}
 }
 document.addEventListener("pointerdown",primeVoice,{once:true});
 document.addEventListener("touchstart",primeVoice,{once:true,passive:true});
+function stopVoice(){Object.values(voiceAudios).forEach(a=>{try{a.pause();a.currentTime=0;}catch(e){}});if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}}
 function renderVoiceBtn(){const b=document.getElementById("voiceBtn");if(b)b.textContent=voiceOn?"🔊 領餐語音：開":"🔇 領餐語音：關";}
-function toggleVoice(){voiceOn=!voiceOn;localStorage.setItem("dinnerVoiceOn",voiceOn?"1":"0");if(!voiceOn&&window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}renderVoiceBtn();if(voiceOn){primeVoice();speakText("已領餐，謝謝");}else setVoiceStatus("語音已關閉");}
+function toggleVoice(){voiceOn=!voiceOn;localStorage.setItem("dinnerVoiceOn",voiceOn?"1":"0");if(!voiceOn)stopVoice();renderVoiceBtn();if(voiceOn){primeVoice();speakText("已領餐，謝謝");}else setVoiceStatus("語音已關閉");}
 function testVoice(){if(!voiceOn){voiceOn=true;localStorage.setItem("dinnerVoiceOn","1");renderVoiceBtn();}primeVoice();speakText("已領餐，謝謝");}
+function speakFallbackTTS(text,seq,reason){ // 音檔失敗才退回裝置語音，再失敗才叮
+ if(seq!==voiceSeq)return;
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceStatus("音檔播放失敗（"+reason+"），已改提示音");playPickSound();return;}
+ setVoiceStatus("音檔播放失敗（"+reason+"），改用裝置語音…");
+ try{
+  const u=new SpeechSynthesisUtterance(text);currentUtterance=u;
+  u.lang="zh-TW";u.rate=0.95;u.volume=1.0;
+  const vs=cachedVoices.length?cachedVoices:loadVoices();
+  const v=vs.find(x=>/zh[-_]TW/i.test(x.lang))||vs.find(x=>/^zh/i.test(x.lang));
+  if(v)u.voice=v;
+  let started=false;
+  u.onstart=()=>{started=true;if(seq===voiceSeq)setVoiceStatus("🔊 語音播放中（裝置語音）");};
+  u.onend=()=>{if(seq===voiceSeq)setVoiceStatus("✅ 語音播放完成（裝置語音）");};
+  u.onerror=()=>{if(!started&&seq===voiceSeq){setVoiceStatus("語音失敗，已改提示音");playPickSound();}};
+  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>{if(seq===voiceSeq)speechSynthesis.speak(u);},150);}
+  else speechSynthesis.speak(u);
+  setTimeout(()=>{if(!started&&seq===voiceSeq&&!speechSynthesis.speaking&&!speechSynthesis.pending){setVoiceStatus("語音沒播出，已改提示音");playPickSound();}},2500);
+ }catch(e){setVoiceStatus("語音失敗，已改提示音");playPickSound();}
+}
 function speakText(text){
  if(!voiceOn)return;
  const seq=++voiceSeq;
- if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){setVoiceStatus("語音不支援，已改提示音");playPickSound();return;}
- const doSpeak=(useVoice,attempt)=>{
-  if(seq!==voiceSeq)return;
-  try{
-   const u=new SpeechSynthesisUtterance(text);
-   currentUtterance=u; // 保留參照，避免被 GC 吃掉（Chrome 已知問題）
-   u.lang="zh-TW";u.rate=0.95;u.pitch=1.0;u.volume=1.0;
-   if(useVoice){const vs=cachedVoices.length?cachedVoices:loadVoices();
-    const v=vs.find(x=>/zh[-_]TW/i.test(x.lang))||vs.find(x=>/^zh/i.test(x.lang));
-    if(v)u.voice=v;}
-   let started=false;
-   u.onstart=()=>{started=true;if(seq===voiceSeq)setVoiceStatus("🔊 語音播放中");};
-   u.onend=()=>{if(seq===voiceSeq)setVoiceStatus("✅ 語音播放完成");};
-   u.onerror=(e)=>{if(started||seq!==voiceSeq)return;
-     if(attempt===0){setVoiceStatus("語音重試中…");setTimeout(()=>doSpeak(false,1),150);}
-     else{setVoiceStatus("語音失敗（"+(e&&e.error||"unknown")+"），已改提示音");playPickSound();}};
-   speechSynthesis.speak(u);
-   setTimeout(()=>{ // 給 TTS 引擎 2.5 秒啟動，不要太快判定失敗
-     if(started||seq!==voiceSeq)return;
-     if(speechSynthesis.speaking||speechSynthesis.pending){started=true;setVoiceStatus("🔊 語音播放中");return;}
-     if(attempt===0){setVoiceStatus("語音重試中…");doSpeak(false,1);}
-     else{setVoiceStatus("語音沒播出，已改提示音");playPickSound();}
-   },2500);
-  }catch(e){if(attempt===0)doSpeak(false,1);else{setVoiceStatus("語音失敗，已改提示音");playPickSound();}}
- };
- setVoiceStatus("語音準備中…");
+ const file=voiceFiles[text];
+ if(!file){speakFallbackTTS(text,seq,"無對應音檔");return;}
  try{
-  if(speechSynthesis.speaking||speechSynthesis.pending){
-   speechSynthesis.cancel();
-   setTimeout(()=>doSpeak(true,0),150); // cancel 後延遲，避免新句被吃掉
-  }else doSpeak(true,0); // 沒在播就不要 cancel（cancel+speak 同 tick 會吃句）
- }catch(e){doSpeak(true,0);}
+  stopVoice(); // 快速連點：停掉上一句，從頭重播
+  const a=getVoiceAudio(file);
+  a.onplaying=()=>{if(seq===voiceSeq)setVoiceStatus("🔊 語音播放中");};
+  a.onended=()=>{if(seq===voiceSeq)setVoiceStatus("✅ 語音播放完成");};
+  setVoiceStatus("語音播放中…");
+  const pr=a.play(); // 點姓名 click 當下直接 play，符合瀏覽器手勢政策
+  if(pr&&pr.catch)pr.catch(e=>{speakFallbackTTS(text,seq,(e&&e.name)||"play失敗");});
+ }catch(e){speakFallbackTTS(text,seq,(e&&e.name)||"play失敗");}
 }
 let lastPick=null,undoTimer=null;
 function showUndo(t,n){const p=data.people.find(x=>x.name===n);lastPick={date:t,name:n,until:Date.now()+6000};document.getElementById("undoText").textContent="✅ 已領餐："+(p?p.group+" ":"")+n;document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
