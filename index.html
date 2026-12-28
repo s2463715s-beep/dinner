@@ -24,6 +24,14 @@ input:focus,select:focus,textarea:focus{border-color:#2563eb;box-shadow:0 0 0 3p
 #dateTag{font-size:16px}
 #syncTag{background:#ecfdf5;color:#059669;border-radius:999px;padding:3px 10px;font-weight:600}
 details summary{list-style:none}
+/* PICKBTN_UNDO_20261228 防誤觸：2欄大按鈕+間距+誤觸救援提示條 */
+.pickGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:12px}
+button.pickBtn{width:100%;min-height:64px;padding:18px 6px;font-size:20px;font-weight:800;letter-spacing:1px;text-align:center;border-radius:16px;background:linear-gradient(180deg,#2f6bf0,#2563eb);box-shadow:0 4px 12px rgba(37,99,235,.30);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.pickBtn:active{transform:scale(.96);background:#1d4ed8}
+button.doneBtn{min-height:64px;padding:18px 6px;font-size:19px;font-weight:800;text-align:center;border-radius:16px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#undoBar{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);transition:transform .25s ease;z-index:999;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:#0f172a;color:#fff;padding:12px 14px;border-radius:16px;box-shadow:0 10px 30px rgba(15,23,42,.45);font-size:17px;font-weight:700}
+#undoBar.show{transform:translate(-50%,0)}
+#undoBar button{background:#f59e0b;color:#fff;font-size:16px;font-weight:800;padding:10px 14px;border-radius:12px;white-space:nowrap;box-shadow:none}
 </style></head>
 <body>
 <div style="text-align:right;margin-bottom:10px;"><a href="https://s2463715s-beep.github.io/test/portal.html" aria-label="回文鼎惠文校總入口" style="display:inline-flex;align-items:center;min-height:42px;padding:9px 14px;border-radius:999px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:14px;font-weight:800;text-decoration:none;">🏠 總入口</a></div>
@@ -36,7 +44,7 @@ details summary{list-style:none}
 <div class="small" style="margin-top:8px;">只列當天已領餐（已扣款）的人，未領／退訂不列；金額為實際扣款淨額。檔名：晚餐計費-日期。</div></details>
 <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;"><span id="voiceStatus" class="small" style="color:#6b7280;"></span><button class="ghost" onclick="testVoice()" style="padding:7px 12px;font-size:13px;">🔊 試播語音</button><button class="ghost" id="voiceBtn" onclick="toggleVoice()" style="padding:7px 12px;font-size:13px;">🔊 領餐語音：開</button></div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
-<div id="pickup"></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="addBox" ontoggle="addOpen=this.open" style="margin-top:10px;border:1.5px solid #d1fae5;background:#f6fef9;border-radius:14px;padding:10px 12px;"><summary id="addSummary" style="font-size:16px;font-weight:700;cursor:pointer;">➕ 今日臨時加訂紀錄（0人）</summary><div id="addList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
+<div id="pickup"></div><div id="undoBar"><span id="undoText"></span><button onclick="undoPick()">按錯了，取消</button></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="addBox" ontoggle="addOpen=this.open" style="margin-top:10px;border:1.5px solid #d1fae5;background:#f6fef9;border-radius:14px;padding:10px 12px;"><summary id="addSummary" style="font-size:16px;font-weight:700;cursor:pointer;">➕ 今日臨時加訂紀錄（0人）</summary><div id="addList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div class="tabs" id="groupTabs" style="margin-top:12px;"></div>
 <div id="list"></div></details><div id="weeklySetup" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:6px;"></div></div>
 
 <div class="card"><b>餐費財務</b> <button class="ghost" onclick="toggleTeacher()" id="tBtn">顯示</button>
@@ -247,13 +255,13 @@ function renderPickup(t,orders){
  const unpicked=all.filter(p=>!orders[p.name].picked&&match(p));
  const picked=all.filter(p=>orders[p.name].picked&&match(p));
  const row=p=>{const o=orders[p.name];return o.picked
-  ?`<button class="done" style="padding:16px 4px;font-size:17px;border-radius:14px;" onclick="unpick('${p.name}')">✅ ${p.name}</button>`
-  :`<span style="position:relative;display:block;"><button style="width:100%;padding:16px 4px;font-size:17px;border-radius:18px;" onclick="pick('${p.name}')">${p.name}</button>${teacherUnlocked?`<button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button>`:""}</span>`;};
+  ?`<button class="done doneBtn" onclick="unpick('${p.name}')">✅ ${p.name}</button>`
+  :`<span style="position:relative;display:block;"><button class="pickBtn" onclick="pick('${p.name}')">${p.name}</button>${teacherUnlocked?`<button class="ghost" title="退訂" style="position:absolute;top:-7px;right:-4px;padding:1px 7px;font-size:12px;border-radius:999px;" onclick="cancelOrder('${p.name}')">✕</button>`:""}</span>`;};
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
   +`<div class="tabs">${tabs}</div>`
-  +(unpicked.length?`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;">`+unpicked.slice().sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)).map(row).join("")+"</div>"
+  +(unpicked.length?`<div class="pickGrid">`+unpicked.slice().sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)).map(row).join("")+"</div>"
   :'<div class="small">這個分類已全部領完 🎉</div>')
-  +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px;">${picked.map(row).join("")}</div></details>`:"");
+  +(picked.length?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${picked.length} 人（點開查看）</summary><div class="pickGrid">${picked.map(row).join("")}</div></details>`:"");
 }
 
 function renderFinanceStats(){
@@ -414,10 +422,14 @@ function speakText(text){
   }else doSpeak(true,0); // 沒在播就不要 cancel（cancel+speak 同 tick 會吃句）
  }catch(e){doSpeak(true,0);}
 }
+let lastPick=null,undoTimer=null;
+function showUndo(t,n){const p=data.people.find(x=>x.name===n);lastPick={date:t,name:n,until:Date.now()+6000};document.getElementById("undoText").textContent="✅ 已領餐："+(p?p.group+" ":"")+n;document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
+function hideUndo(){const b=document.getElementById("undoBar");if(b)b.classList.remove("show");lastPick=null;}
+function undoPick(){if(!lastPick||Date.now()>lastPick.until){hideUndo();return;}const t=lastPick.date,n=lastPick.name;hideUndo();const o=(data.orders[t]||{})[n];if(!o||!o.picked)return;o.picked=false;clearCancel(t,n);const pr=o.price||dayPrice(t);data.balances[n]=(data.balances[n]||0)+pr;data.history.push({date:t,name:n,type:"取消已領退費（"+t+"）",amt:pr});speakText("已取消");save();render();}
 function pick(n){const t=curDate();const o=(data.orders[t]||{})[n]; if(!o||o.picked)return; if(!(o.price||dayPrice(t))){alert('尚未設定餐價，請先設定當日餐價再領餐');return;} o.picked=true;clearCancel(t,n);
  const pr=o.price||dayPrice(t); data.balances[n]=(data.balances[n]||0)-pr;
  data.history.push({date:t,name:n,type:(t===today()?"領餐扣款":"補登領餐扣款"),amt:-pr});
- speakText("已領餐，謝謝");save();render();}
+ speakText("已領餐，謝謝");save();render();showUndo(t,n);}
 async function cancelOrder(n){const t=curDate();const o=(data.orders[t]||{})[n];
  if(!o||!o.ordered)return;
  if(o.picked){alert("已領餐不能取消訂餐，請用「取消已領」");return;}
