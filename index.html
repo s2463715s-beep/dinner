@@ -29,13 +29,21 @@ details summary{list-style:none}
 button.pickBtn{display:block;width:94%;max-width:220px;margin:0 auto;min-height:45px;padding:5px 2px;font-size:clamp(17px,4.8vw,24px);line-height:1.15;font-weight:900;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-align:center;border-radius:14px;background:linear-gradient(180deg,#2f6bf0,#2563eb);box-shadow:0 3px 9px rgba(37,99,235,.26);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button.pickBtn:active{transform:scale(.96);background:#1d4ed8}
 button.doneBtn{display:block;width:94%;max-width:220px;margin:0 auto;min-height:45px;padding:5px 2px;font-size:clamp(16px,4.5vw,22px);line-height:1.15;font-weight:900;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-align:center;border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#undoBar{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);transition:transform .25s ease;z-index:999;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:#0f172a;color:#fff;padding:12px 14px;border-radius:16px;box-shadow:0 10px 30px rgba(15,23,42,.45);font-size:17px;font-weight:700}
-#undoBar.show{transform:translate(-50%,0)}
+/* UNDO_CENTER_20261228 誤觸提示改畫面正中央大卡片、姓名最大、橘色大按鈕；卡片不擋下一位點名，新提示取代舊的，6秒自動消失 */
+#undoBar{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .18s ease,visibility .18s}
+#undoBar.show{opacity:1;visibility:visible}
+.undoCard{width:min(88vw,430px);box-sizing:border-box;text-align:center;background:#0f172a;color:#fff;padding:30px 26px 26px;border-radius:26px;border:3px solid #f59e0b;box-shadow:0 0 0 100vmax rgba(15,23,42,.42),0 24px 60px rgba(15,23,42,.55);transform:scale(.92);transition:transform .18s ease;pointer-events:none}
+#undoBar.show .undoCard{transform:scale(1)}
+.undoTitle{font-size:26px;font-weight:900;letter-spacing:2px;color:#4ade80}
+#undoGroup{margin-top:8px;font-size:20px;font-weight:800;color:#cbd5e1}
+#undoText{display:block;margin:4px 0 20px;font-size:clamp(42px,11vw,58px);line-height:1.15;font-weight:900;letter-spacing:3px;word-break:break-all}
+.undoHint{margin-top:12px;font-size:15px;font-weight:700;color:#cbd5e1}
 .tempBadge{display:inline-block;background:#f59e0b;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;margin-left:5px;vertical-align:middle;letter-spacing:0}
 .payPill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px}
 .payPill.paid{background:#dcfce7;color:#15803d}
 .payPill.unpaid{background:#fee2e2;color:#b91c1c}
-#undoBar button{background:#f59e0b;color:#fff;font-size:16px;font-weight:800;padding:10px 14px;border-radius:12px;white-space:nowrap;box-shadow:none}
+#undoBar button{display:block;width:100%;min-height:66px;background:#f59e0b;color:#fff;font-size:26px;font-weight:900;letter-spacing:1px;padding:14px 18px;border:none;border-radius:18px;white-space:nowrap;box-shadow:0 8px 20px rgba(245,158,11,.45);cursor:pointer;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#undoBar button:active{transform:scale(.97);background:#d97706}
 </style></head>
 <body>
 <div style="text-align:right;margin-bottom:10px;"><a href="https://s2463715s-beep.github.io/test/portal.html" aria-label="回文鼎惠文校總入口" style="display:inline-flex;align-items:center;min-height:42px;padding:9px 14px;border-radius:999px;border:1.5px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:14px;font-weight:800;text-decoration:none;">🏠 總入口</a></div>
@@ -49,7 +57,7 @@ button.doneBtn{display:block;width:94%;max-width:220px;margin:0 auto;min-height:
 <div id="tempUnpaid" style="margin-top:10px;"></div></details>
 <div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px;"><span id="voiceStatus" class="small" style="color:#6b7280;"></span><button class="ghost" onclick="testVoice()" style="padding:7px 12px;font-size:13px;">🔊 試播語音</button><button class="ghost" id="voiceBtn" onclick="toggleVoice()" style="padding:7px 12px;font-size:13px;">🔊 領餐語音：開</button></div><div class="small" style="text-align:right;color:#94a3b8;margin:-4px 0 8px;">每台裝置要各自開語音開關；第一次先按「試播語音」確認有聲音，之後領餐就會自動播</div>
 <input id="q" placeholder="🔍 搜尋姓名（排隊領餐快速找）" style="width:100%;box-sizing:border-box;" oninput="render()">
-<div id="pickup"></div><div id="undoBar"><span id="undoText"></span><button onclick="undoPick()">按錯了，取消</button></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="addBox" ontoggle="addOpen=this.open" style="margin-top:10px;border:1.5px solid #d1fae5;background:#f6fef9;border-radius:14px;padding:10px 12px;"><summary id="addSummary" style="font-size:16px;font-weight:700;cursor:pointer;">➕ 今日臨時加訂紀錄（0人）</summary><div id="addList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div style="border:1.5px solid #fde68a;background:#fffbeb;border-radius:14px;padding:12px;margin-top:12px;">
+<div id="pickup"></div><div id="undoBar"><div class="undoCard"><div class="undoTitle">✅ 已領餐</div><div id="undoGroup"></div><span id="undoText"></span><button onclick="undoPick()">按錯了，取消</button><div class="undoHint">點錯名字，6 秒內按上面取消</div></div></div><details id="cancelBox" ontoggle="cancelOpen=this.open" style="margin-top:14px;border:1.5px solid #fee2e2;background:#fff7f7;border-radius:14px;padding:10px 12px;"><summary id="cancelSummary" style="font-size:16px;font-weight:700;cursor:pointer;">🚫 今日取消訂餐紀錄（0人）</summary><div id="cancelList" style="margin-top:8px;"></div></details><details id="addBox" ontoggle="addOpen=this.open" style="margin-top:10px;border:1.5px solid #d1fae5;background:#f6fef9;border-radius:14px;padding:10px 12px;"><summary id="addSummary" style="font-size:16px;font-weight:700;cursor:pointer;">➕ 今日臨時加訂紀錄（0人）</summary><div id="addList" style="margin-top:8px;"></div></details><details id="tempOrderBox" style="margin-top:18px;border-top:2px solid #e5e7eb;padding-top:14px;"><summary style="font-size:17px;font-weight:700;cursor:pointer;list-style:none;">➕ 臨時加退訂 <span style="color:#6b7280;font-size:13px;font-weight:400;">（點開才顯示名單）</span></summary><div style="border:1.5px solid #fde68a;background:#fffbeb;border-radius:14px;padding:12px;margin-top:12px;">
 <div style="font-weight:800;font-size:16px;">➕ 非名單臨時加訂 <span class="small" id="tempDateTag"></span></div>
 <div class="small" style="margin:4px 0 8px;">不在正式名單的老師／學生用這裡加訂，不會加入正式名單、不扣任何人餐費；領餐與已付／未付會進每日計費，記帳老師看得到。</div>
 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
@@ -131,7 +139,7 @@ function pickTemp(id){const x=findTemp(id);if(!x||x.claimed)return;
  if(!(x.price>0)){alert("尚未設定餐價，請先改餐價再領餐");return;}
  x.claimed=true;x.claimedTime=nowTimeTaipei();
  speakText("已領餐，謝謝");save();render();showUndoTemp(x);}
-function showUndoTemp(x){lastPick={date:x.date,name:x.name,tempId:x.id,until:Date.now()+6000};document.getElementById("undoText").textContent="✅ 已領餐："+x.group+" "+x.name+"（臨時）";document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
+function showUndoTemp(x){lastPick={date:x.date,name:x.name,tempId:x.id,until:Date.now()+6000};document.getElementById("undoGroup").textContent=x.group+"（臨時）";document.getElementById("undoText").textContent=x.name;document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
 async function unpickTemp(id){const x=findTemp(id);if(!x||!x.claimed)return;
  const pwd=prompt(x.date+" "+x.name+"（臨時）取消已領，請輸入導師密碼：");if(!pwd)return;
  if(await hashPwd(pwd)!==teacherHash()){alert("密碼錯誤，未取消");return;}
@@ -523,7 +531,7 @@ function speakText(text){
  }catch(e){speakFallbackTTS(text,seq,(e&&e.name)||"play失敗");}
 }
 let lastPick=null,undoTimer=null;
-function showUndo(t,n){const p=data.people.find(x=>x.name===n);lastPick={date:t,name:n,until:Date.now()+6000};document.getElementById("undoText").textContent="✅ 已領餐："+(p?p.group+" ":"")+n;document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
+function showUndo(t,n){const p=data.people.find(x=>x.name===n);lastPick={date:t,name:n,until:Date.now()+6000};document.getElementById("undoGroup").textContent=p?p.group:"";document.getElementById("undoText").textContent=n;document.getElementById("undoBar").classList.add("show");clearTimeout(undoTimer);undoTimer=setTimeout(hideUndo,6000);}
 function hideUndo(){const b=document.getElementById("undoBar");if(b)b.classList.remove("show");lastPick=null;}
 function undoPick(){if(!lastPick||Date.now()>lastPick.until){hideUndo();return;}
  if(lastPick.tempId){const x=findTemp(lastPick.tempId);hideUndo();if(!x||!x.claimed)return;x.claimed=false;delete x.claimedTime;speakText("已取消");save();render();return;}
