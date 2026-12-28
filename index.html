@@ -24,11 +24,11 @@ input:focus,select:focus,textarea:focus{border-color:#2563eb;box-shadow:0 0 0 3p
 #dateTag{font-size:16px}
 #syncTag{background:#ecfdf5;color:#059669;border-radius:999px;padding:3px 10px;font-weight:600}
 details summary{list-style:none}
-/* PICKBTN_UNDO_20261228 防誤觸：2欄大按鈕+間距+誤觸救援提示條 */
-.pickGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:12px}
-button.pickBtn{width:100%;min-height:64px;padding:18px 6px;font-size:20px;font-weight:800;letter-spacing:1px;text-align:center;border-radius:16px;background:linear-gradient(180deg,#2f6bf0,#2563eb);box-shadow:0 4px 12px rgba(37,99,235,.30);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+/* PICKBTN_UNDO_20261228 防誤觸：2欄+誤觸救援提示條；PICKBTN_SIZE_20261228 名字加大、方框縮小、間距拉開 */
+.pickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:14px}
+button.pickBtn{width:100%;min-height:50px;padding:8px 4px;font-size:clamp(21px,6vw,26px);line-height:1.15;font-weight:900;letter-spacing:2px;white-space:nowrap;overflow:hidden;text-align:center;border-radius:14px;background:linear-gradient(180deg,#2f6bf0,#2563eb);box-shadow:0 3px 9px rgba(37,99,235,.26);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button.pickBtn:active{transform:scale(.96);background:#1d4ed8}
-button.doneBtn{min-height:64px;padding:18px 6px;font-size:19px;font-weight:800;text-align:center;border-radius:16px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button.doneBtn{width:100%;min-height:50px;padding:8px 4px;font-size:clamp(20px,5.5vw,24px);line-height:1.15;font-weight:900;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-align:center;border-radius:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #undoBar{position:fixed;left:50%;bottom:18px;transform:translate(-50%,160%);transition:transform .25s ease;z-index:999;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:#0f172a;color:#fff;padding:12px 14px;border-radius:16px;box-shadow:0 10px 30px rgba(15,23,42,.45);font-size:17px;font-weight:700}
 #undoBar.show{transform:translate(-50%,0)}
 #undoBar button{background:#f59e0b;color:#fff;font-size:16px;font-weight:800;padding:10px 14px;border-radius:12px;white-space:nowrap;box-shadow:none}
