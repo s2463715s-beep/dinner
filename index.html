@@ -479,7 +479,7 @@ let voiceOn=localStorage.getItem("dinnerVoiceOn")!=="0";
 let cachedVoices=[],voicePrimed=false,currentUtterance=null,voiceSeq=0;
 // 語音改播真實音檔（voice-claimed.mp3／voice-cancelled.mp3），不靠各裝置的 speechSynthesis
 // （不同裝置/瀏覽器中文語音引擎可靠性差，沒中文語音或未解鎖就只剩叮叮叮）
-const voiceFiles={"已領餐，謝謝":"voice-claimed.mp3?v=4","已取消":"voice-cancelled.mp3?v=4","語音已開啟":"voice-claimed.mp3?v=4"};
+const voiceFiles={"已領餐，謝謝":"voice-claimed.mp3?v=5","已取消":"voice-cancelled.mp3?v=5","語音已開啟":"voice-claimed.mp3?v=5"};
 const voiceAudios={};
 function getVoiceAudio(file){if(!voiceAudios[file]){const a=new Audio(file);a.preload="auto";a.volume=1.0;voiceAudios[file]=a;}return voiceAudios[file];}
 function setVoiceStatus(t){const el=document.getElementById("voiceStatus");if(el)el.textContent=t;}
