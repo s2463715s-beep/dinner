@@ -104,7 +104,7 @@ function ensureCancelLog(){if(!Array.isArray(data.cancelLog))data.cancelLog=[];r
 function nowTimeTaipei(){return new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false,hour:"2-digit",minute:"2-digit"});}
 function recordCancel(ds,n){const log=ensureCancelLog();const person=data.people.find(p=>p.name===n);const entry={date:ds,group:person?person.group:"",name:n,time:nowTimeTaipei()};const ex=log.find(x=>x.date===ds&&x.name===n);if(ex)Object.assign(ex,entry);else log.push(entry);}
 function clearCancel(ds,n){if(Array.isArray(data.cancelLog))data.cancelLog=data.cancelLog.filter(x=>!(x.date===ds&&x.name===n));}
-function renderCancelLog(){const box=document.getElementById("cancelBox");if(!box)return;box.open=cancelOpen;const ds=curDate();const orders=data.orders[ds]||{};const alive=new Set(data.people.map(p=>p.name));const rows=ensureCancelLog().filter(x=>x.date===ds&&alive.has(x.name)&&!(orders[x.name]&&orders[x.name].ordered)&&!(orders[x.name]&&orders[x.name].picked)).sort((a,b)=>(GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group))||String(a.time||"").localeCompare(String(b.time||""))||a.name.localeCompare(b.name,"zh-Hant"));document.getElementById("cancelSummary").textContent="🚫 "+(ds===today()?"今日":ds)+"取消訂餐紀錄（"+rows.length+"人）";document.getElementById("cancelList").innerHTML=rows.length?rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #fee2e2;"><span><b>${x.group}</b> ${x.name}</span><span style="color:#64748b;white-space:nowrap;">取消時間 ${x.time||""}</span></div>`).join(""):'<div class="small">尚無取消紀錄</div>';}
+function renderCancelLog(){const box=document.getElementById("cancelBox");if(!box)return;box.open=cancelOpen;const ds=curDate();const orders=data.orders[ds]||{};const alive=new Set(data.people.map(p=>p.name));const rows=ensureCancelLog().filter(x=>x.date===ds&&((alive.has(x.name)&&!(orders[x.name]&&orders[x.name].ordered)&&!(orders[x.name]&&orders[x.name].picked))||(x.temp&&!findTemp(x.tempId)&&!tempOrdersOf(ds).some(t=>t.name===x.name&&!t.claimed)))).sort((a,b)=>(GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group))||String(a.time||"").localeCompare(String(b.time||""))||a.name.localeCompare(b.name,"zh-Hant"));document.getElementById("cancelSummary").textContent="🚫 "+(ds===today()?"今日":ds)+"取消訂餐紀錄（"+rows.length+"人）";document.getElementById("cancelList").innerHTML=rows.length?rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #fee2e2;"><span><b>${escHtml(x.group)}</b> ${escHtml(x.name)}${x.temp?'<span class="tempBadge">臨時</span>':""}</span><span style="color:#64748b;white-space:nowrap;">取消時間 ${x.time||""}</span></div>`).join(""):'<div class="small">尚無取消紀錄</div>';}
 let addOpen=false;
 function ensureAddLog(){if(!Array.isArray(data.addLog))data.addLog=[];return data.addLog;}
 function recordAdd(ds,n){const log=ensureAddLog();const person=data.people.find(p=>p.name===n);const entry={date:ds,group:person?person.group:"",name:n,time:nowTimeTaipei()};const ex=log.find(x=>x.date===ds&&x.name===n);if(ex)Object.assign(ex,entry);else log.push(entry);}
@@ -358,8 +358,14 @@ function renderPickup(t,orders){
  const unpickedHtml=unpicked.slice().sort((a,b)=>GROUPS.indexOf(a.group)-GROUPS.indexOf(b.group)).map(row).join("")+tempUnpicked.map(tempRow).join("");
  const pickedHtml=picked.map(row).join("")+tempPicked.map(tempRow).join("");
  const pickedCount=picked.length+tempPicked.length;
+ const bulkTotal=all.filter(p=>!orders[p.name].picked).length+temps.filter(x=>!x.claimed).length;
+ const bulkUndo=data.bulkCancelUndo&&data.bulkCancelUndo.date===t?data.bulkCancelUndo:null;
+ const bulkBar=teacherUnlocked?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">`
+  +(bulkTotal?`<button style="background:#dc2626;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:800;cursor:pointer;" onclick="cancelAllOrders()">🚫 一鍵取消當天全部訂餐（未領 ${bulkTotal} 份）</button>`:"")
+  +(bulkUndo?`<button style="background:#16a34a;color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;font-weight:800;cursor:pointer;" onclick="undoCancelAll()">↩️ 復原剛才的一鍵取消（${bulkUndo.count} 份）</button>`:"")
+  +`</div>`:"";
  document.getElementById("pickup").innerHTML="<h3>🍽 待領餐名單（點自己姓名領餐）</h3>"
-  +`<div class="tabs">${tabs}</div>`
+  +`<div class="tabs">${tabs}</div>`+bulkBar
   +((unpicked.length+tempUnpicked.length)?`<div class="pickGrid">`+unpickedHtml+"</div>"
   :'<div class="small">這個分類已全部領完 🎉</div>')
   +(pickedCount?`<details ${showPicked?"open":""} ontoggle="showPicked=this.open" style="margin-top:8px;"><summary style="cursor:pointer;color:#16a34a;font-weight:700;">✅ 已領 ${pickedCount} 人（點開查看）</summary><div class="pickGrid">${pickedHtml}</div></details>`:"");
@@ -548,6 +554,44 @@ async function cancelOrder(n){const t=curDate();const o=(data.orders[t]||{})[n];
  if(hasAdd(t,n))clearAdd(t,n);else recordCancel(t,n);
  data.orders[t][n]={ordered:false,picked:false,cancelled:true};
  save();render();}
+/* BULK_CANCEL_20261231 一鍵取消當天全部未領訂餐（導師登入才顯示按鈕），可復原 */
+function cancelAllOrders(){
+ if(!teacherUnlocked)return;
+ const t=curDate();const orders=data.orders[t]||{};
+ const formal=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered&&!orders[p.name].picked);
+ const temps=tempOrdersOf(t).filter(x=>!x.claimed);
+ const pickedCount=data.people.filter(p=>orders[p.name]&&orders[p.name].ordered&&orders[p.name].picked).length+tempOrdersOf(t).filter(x=>x.claimed).length;
+ const total=formal.length+temps.length;
+ if(!total){alert(t+" 沒有未領的訂餐可取消");return;}
+ const byGroup={};[...formal,...temps].forEach(x=>{byGroup[x.group]=(byGroup[x.group]||0)+1;});
+ const detail=[...GROUPS,"其他"].filter(g=>byGroup[g]).map(g=>g+" "+byGroup[g]+" 份").join("、");
+ if(!confirm("🚫 一鍵取消 "+t+" 全部訂餐？\n\n將取消未領 "+total+" 份（"+detail+"）"+(temps.length?"，含非名單臨時加訂 "+temps.length+" 份":"")+"。\n已領餐 "+pickedCount+" 份不受影響、不退費。\n每週固定訂餐設定不變，只取消這一天。"))return;
+ if(!confirm("最後確認：確定取消 "+t+" 未領的 "+total+" 份訂餐嗎？\n取消後待領名單會清空，取消紀錄會逐筆留下來；按錯可以按「復原剛才的一鍵取消」加回來。"))return;
+ const preCancel=new Set(ensureCancelLog().filter(x=>x.date===t).map(x=>x.name));
+ const removedAdds=ensureAddLog().filter(x=>x.date===t&&(formal.some(p=>p.name===x.name)||temps.some(e=>e.id===x.tempId)));
+ const snapshot={date:t,time:nowTimeTaipei(),count:total,orders:{},temps:JSON.parse(JSON.stringify(temps)),cancelNames:[],preCancel:[...preCancel],removedAdds:JSON.parse(JSON.stringify(removedAdds))};
+ formal.forEach(p=>{snapshot.orders[p.name]=JSON.parse(JSON.stringify(orders[p.name]));snapshot.cancelNames.push(p.name);clearAdd(t,p.name);recordCancel(t,p.name);data.orders[t][p.name]={ordered:false,picked:false,cancelled:true};});
+ temps.forEach(x=>{const log=ensureCancelLog();const entry={date:t,group:x.group,name:x.name,time:nowTimeTaipei(),temp:true,tempId:x.id};const ex=log.find(e=>e.tempId===x.id);if(ex)Object.assign(ex,entry);else log.push(entry);clearAddTemp(x.id);});
+ if(temps.length)data.tempOrders=ensureTempOrders().filter(e=>!(e.date===t&&!e.claimed));
+ data.bulkCancelUndo=snapshot;
+ save();render();
+ alert("✅ 已取消 "+t+" 未領訂餐 "+total+" 份（"+detail+"）。\n已領餐 "+pickedCount+" 份不受影響。\n若按錯，待領名單上方有綠色「復原剛才的一鍵取消」按鈕。");
+}
+function undoCancelAll(){
+ if(!teacherUnlocked)return;
+ const u=data.bulkCancelUndo;if(!u)return;
+ const t=u.date;data.orders[t]=data.orders[t]||{};
+ if(!confirm("↩️ 復原 "+t+" 的一鍵取消？\n將把剛取消的 "+u.count+" 份全部加回待領名單，取消紀錄同步移除。"))return;
+ let restored=0;
+ Object.keys(u.orders||{}).forEach(n=>{const cur=data.orders[t][n];if(cur&&cur.picked)return;data.orders[t][n]=JSON.parse(JSON.stringify(u.orders[n]));restored++;});
+ (u.temps||[]).forEach(x=>{if(!findTemp(x.id)){ensureTempOrders().push(JSON.parse(JSON.stringify(x)));recordAddTemp(x);restored++;}});
+ const pre=new Set(u.preCancel||[]);
+ data.cancelLog=ensureCancelLog().filter(x=>!(x.date===t&&((u.cancelNames||[]).includes(x.name)&&!pre.has(x.name)||(u.temps||[]).some(e=>e.id===x.tempId))));
+ (u.removedAdds||[]).forEach(x=>{if(!ensureAddLog().some(e=>e.date===x.date&&e.name===x.name&&e.tempId===x.tempId))ensureAddLog().push(JSON.parse(JSON.stringify(x)));});
+ delete data.bulkCancelUndo;
+ save();render();
+ alert("✅ 已復原 "+restored+" 份訂餐，回到 "+t+" 待領名單。");
+}
 function transfer(n){const t=today();
  const to=prompt("把 "+n+" 的餐轉給誰？輸入對方姓名（對方不用再扣款）：");
  if(!to)return;
